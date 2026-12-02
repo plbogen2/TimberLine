@@ -223,6 +223,18 @@ class FakeCollection:
     def item(self, idx):
         return self._items[idx]
 
+    def append(self, val):
+        self._items.append(val)
+
+    def __setitem__(self, idx, val):
+        self._items[idx] = val
+
+    def __getitem__(self, idx):
+        return self._items[idx]
+
+    def __len__(self):
+        return len(self._items)
+
     def __iter__(self):
         return iter(self._items)
 
@@ -277,7 +289,7 @@ def make_fake_component(name="Root"):
     comp.xYConstructionPlane = "XY"
     comp.xZConstructionPlane = "XZ"
     comp.yZConstructionPlane = "YZ"
-    comp.bRepBodies = []
+    comp.bRepBodies = FakeCollection()
     comp.allOccurrences = []
 
     def _add_sketch(_plane):
