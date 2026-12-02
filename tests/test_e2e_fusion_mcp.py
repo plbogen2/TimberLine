@@ -80,7 +80,7 @@ class TestE2EFusionMcp(unittest.TestCase):
 
         payload = e2e_fusion_mcp.run(None)
         self.assertTrue(payload["passed"], msg=payload.get("error"))
-        self.assertEqual(len(payload["tests"]), 6)
+        self.assertEqual(len(payload["tests"]), 7)
         mock_doc.close.assert_called_once_with(False)
 
     def test_e2e_runner_reports_errors_and_still_closes_doc(self):
