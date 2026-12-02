@@ -311,11 +311,12 @@ def make_fake_component(name="Root"):
     comp.sketches = types.SimpleNamespace(add=_add_sketch)
 
     def _create_ext_input(_prof, _op):
-        return types.SimpleNamespace(setDistanceExtent=lambda _s, _d: None)
+        return types.SimpleNamespace(setDistanceExtent=lambda _s, _d: None, _op=_op)
 
     def _add_extrude(_inp):
         body = make_fake_body(parent=comp)
-        comp.bRepBodies.append(body)
+        if getattr(_inp, "_op", 0) == 0:
+            comp.bRepBodies.append(body)
         return types.SimpleNamespace(
             bodies=FakeCollection([body]),
             startFaces=FakeCollection([body._cap_face]),

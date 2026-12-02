@@ -58,13 +58,14 @@ class TestE2EFusionMcp(unittest.TestCase):
 
         def _rich_extrude(inp):
             res = orig_add_ext(inp)
-            ext_count[0] += 1
-            if ext_count[0] == 2:
-                vb = _make_rich_body("Sheet", 1.825625, 60.96, 121.92)
-            else:
-                vb = _make_rich_body("Stud")
-            root.bRepBodies[-1] = vb
-            res.bodies = FakeCollection([vb])
+            if getattr(inp, "_op", 0) == 0:
+                ext_count[0] += 1
+                if ext_count[0] == 2:
+                    vb = _make_rich_body("Sheet", 1.825625, 60.96, 121.92)
+                else:
+                    vb = _make_rich_body("Stud")
+                root.bRepBodies[-1] = vb
+                res.bodies = FakeCollection([vb])
             return res
 
         root.features.extrudeFeatures.add = _rich_extrude
