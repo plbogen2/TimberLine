@@ -2,6 +2,10 @@
 
 All notable changes to **TimberLine** are documented in this file.
 
+## [1.9.2] - 2026-12-01
+### Added
+- **In-Fusion E2E Test Runner** (`tests/e2e_fusion_mcp.py`) runnable via `fusion-cad-mcp` `execute` or Fusion Scripts, verifying real geometry creation and volume/dimension assertions across **Create Lumber**, **Attach Board**, **Convert Corner**, **Fill Panel**, **Add Joinery** (all 20 joint types), and **Cut List & Kerf**.
+
 ## [1.9.1] - 2026-11-24
 ### Fixed
 - **Attach Board:** Create `start_plane`, the new board body, and miter cuts **before** cutting `face` so cutting `face` never invalidates its `BRepFace` reference during `Half-Lap`, `Rabbet`, `Dado`, or `Miter`.
