@@ -22,9 +22,10 @@ class TestE2EFusionMcp(unittest.TestCase):
 
         # Give generated bodies realistic faces, edges, area, length, and shrinking volume
         vol_counter = [1000.0]
+        ext_count = [0]
 
-        def _make_rich_body(name="B"):
-            b = make_fake_body(name, 3.81, 8.89, 243.84, visible=True, parent=root)
+        def _make_rich_body(name="B", dx=3.81, dy=8.89, dz=243.84):
+            b = make_fake_body(name, dx, dy, dz, visible=True, parent=root)
             edge = types.SimpleNamespace(
                 length=20.0,
                 startVertex=types.SimpleNamespace(geometry=FakePoint3D(0.0, 0.0, 0.0)),
@@ -57,7 +58,11 @@ class TestE2EFusionMcp(unittest.TestCase):
 
         def _rich_extrude(inp):
             res = orig_add_ext(inp)
-            vb = _make_rich_body("Stud")
+            ext_count[0] += 1
+            if ext_count[0] == 2:
+                vb = _make_rich_body("Sheet", 1.825625, 60.96, 121.92)
+            else:
+                vb = _make_rich_body("Stud")
             root.bRepBodies[-1] = vb
             res.bodies = FakeCollection([vb])
             return res
