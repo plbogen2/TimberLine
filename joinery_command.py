@@ -47,7 +47,6 @@ _EDGE_REQUIRED_JOINTS = set(joinery.EDGE_JOINTS.keys())
 _BOARD_REF_JOINTS = {
     "Rabbet",
     "Dado / Groove",
-    "Sliding Dovetail",
     "Half-Lap",
     "Mortise",
     "Bridle (Open Mortise)",
@@ -72,6 +71,7 @@ _ALL_PARAM_INPUT_IDS = (
     "holeDia",
     "pilotDia",
     "holeInset",
+    "dovetailAngle",
 )
 
 _JOINT_UI_CONFIG: Dict[str, List[Tuple[str, str, str]]] = {
@@ -85,9 +85,10 @@ _JOINT_UI_CONFIG: Dict[str, List[Tuple[str, str, str]]] = {
         ("jointDepth", "Depth", "0.375 in"),
     ],
     "Sliding Dovetail": [
-        ("jointOffset", "Offset from Edge", "6 in"),
+        ("jointOffset", "Offset from Center", "0 in"),
         ("jointWidth", "Neck Width", "0.75 in"),
-        ("jointDepth", "Depth", "0.375 in"),
+        ("jointDepth", "Depth / Height", "0.375 in"),
+        ("dovetailAngle", "Dovetail Angle", "10 deg"),
     ],
     "Half-Lap": [
         ("jointWidth", "Lap Length", "3.5 in"),
@@ -186,6 +187,8 @@ def _project_body_bounds_2d(
 
 
 def _hint_for_joint(jt: str) -> str:
+    if jt == "Sliding Dovetail":
+        return "1) Target Face\n2) Pick Along/Across, Slot (Negative) or Dovetail (Positive), and Angle"
     if jt in _TWO_BOARD_JOINTS:
         return "1) Target Board (to cut)\n2) Reference Board (overlapping board)"
     if jt in ("Mortise", "Bridle (Open Mortise)"):
@@ -385,7 +388,7 @@ def _apply_board_reference(inputs: adsk.core.CommandInputs) -> None:
     if ref_depth_cm > 1e-4:
         depth_cm = 0.5 * ref_depth_cm if jt == "Half-Lap" else ref_depth_cm
         adsk.core.ValueCommandInput.cast(inputs.itemById("jointDepth")).value = depth_cm
-    if jt in ("Dado / Groove", "Sliding Dovetail", "Half-Lap"):
+    if jt in ("Dado / Groove", "Half-Lap"):
         off_in = adsk.core.ValueCommandInput.cast(inputs.itemById("jointOffset"))
         off_in.value = offset_cm
         if jt == "Half-Lap" and offset_cm > 1e-4:
@@ -525,6 +528,13 @@ class JoineryInputChangedHandler(adsk.core.InputChangedEventHandler):
             if biscuit_dd:
                 biscuit_dd.isVisible = jt == "Biscuit Slot"
 
+            dt_dir = adsk.core.DropDownCommandInput.cast(inputs.itemById("dovetailDir"))
+            if dt_dir:
+                dt_dir.isVisible = jt == "Sliding Dovetail"
+            dt_pol = adsk.core.DropDownCommandInput.cast(inputs.itemById("dovetailPolarity"))
+            if dt_pol:
+                dt_pol.isVisible = jt == "Sliding Dovetail"
+
             for input_id in _ALL_PARAM_INPUT_IDS:
                 inputs.itemById(input_id).isVisible = False
 
@@ -656,6 +666,24 @@ class JoineryCommandCreatedHandler(adsk.core.CommandCreatedEventHandler):
             for idx, b_name in enumerate(_BISCUIT_PRESETS):
                 biscuit_dd.listItems.add(b_name, idx == 0, "")
             biscuit_dd.isVisible = False
+
+            dt_dir = inputs.addDropDownCommandInput(
+                "dovetailDir", "Direction", adsk.core.DropDownStyles.TextListDropDownStyle
+            )
+            dt_dir.listItems.add("Along Face (Long)", True, "")
+            dt_dir.listItems.add("Across Face (Short)", False, "")
+            dt_dir.isVisible = False
+
+            dt_pol = inputs.addDropDownCommandInput(
+                "dovetailPolarity", "Profile Type", adsk.core.DropDownStyles.TextListDropDownStyle
+            )
+            dt_pol.listItems.add("Slot (Negative / Cut)", True, "")
+            dt_pol.listItems.add("Dovetail (Positive / Add)", False, "")
+            dt_pol.isVisible = False
+
+            inputs.addValueInput(
+                "dovetailAngle", "Dovetail Angle", "deg", adsk.core.ValueInput.createByString("10 deg")
+            ).isVisible = False
             inputs.addValueInput(
                 "holeDia", "Pocket Dia", "in", adsk.core.ValueInput.createByString("0.375 in")
             ).isVisible = False

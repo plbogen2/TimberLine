@@ -32,12 +32,12 @@ FACE_JOINTS: Dict[str, Callable] = {
     "Bowtie / Butterfly Key": bowtie.execute_bowtie,
     "Biscuit Slot": biscuit.execute_biscuit_slots,
     "Dowel Holes": dowel_holes.execute_dowel_holes,
+    "Sliding Dovetail": sliding_dovetail.execute_sliding_dovetail,
 }
 
 EDGE_JOINTS: Dict[str, Callable] = {
     "Rabbet": lambda c, f, e, i: edge_cuts.execute_edge_joint("Rabbet", c, f, e, i),
     "Dado / Groove": lambda c, f, e, i: edge_cuts.execute_edge_joint("Dado / Groove", c, f, e, i),
-    "Sliding Dovetail": sliding_dovetail.execute_sliding_dovetail,
     "Half-Lap": lambda c, f, e, i: edge_cuts.execute_edge_joint("Half-Lap", c, f, e, i),
     "Scarf Joint": scarf.execute_scarf,
     "Birdsmouth Notch": birdsmouth.execute_birdsmouth,

@@ -2,6 +2,10 @@
 
 All notable changes to **TimberLine** are documented in this file.
 
+## [1.9.9] - 2026-12-13
+### Improved
+- **Sliding Dovetail Redesign:** `Sliding Dovetail` now only requires selecting a **Target Face** and lets you choose **Direction** (`Along Face (Long)` / `Across Face (Short)`), **Profile Type** (`Slot (Negative / Cut)` / `Dovetail (Positive / Add)`), **Offset from Center** (default `0 in`), **Neck Width**, **Depth / Height**, and **Dovetail Angle** (`deg`).
+
 ## [1.9.8] - 2026-12-13
 ### Improved
 - **Sliding Dovetail Reference Board Support:** Added **Sliding Dovetail** to `_BOARD_REF_JOINTS` so picking a **Reference Board** auto-fills the matching edge, **Offset from Edge**, **Neck Width**, and **Depth**.

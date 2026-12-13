@@ -792,6 +792,14 @@ class TestFusionCommands(unittest.TestCase):
             chg.notify(types.SimpleNamespace(inputs=inputs, input=inputs.itemById("jointType")))
             self.assertTrue(inputs.itemById("refBoard").isVisible)
 
+        # Sliding Dovetail: Across Face + Positive (Add) + custom angle
+        inputs.itemById("jointType").select("Sliding Dovetail")
+        chg.notify(types.SimpleNamespace(inputs=inputs, input=inputs.itemById("jointType")))
+        inputs.itemById("dovetailDir").select("Across Face (Short)")
+        inputs.itemById("dovetailPolarity").select("Dovetail (Positive / Add)")
+        inputs.itemById("dovetailAngle").value = 0.244346  # ~14 deg
+        joinery_command._execute_joinery(inputs)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,4 +1,6 @@
-"""Sliding dovetail slot joinery technique."""
+"""Sliding dovetail (negative slot or positive male tail) joinery technique."""
+
+import math
 
 import adsk.core
 import adsk.fusion
@@ -6,40 +8,49 @@ import adsk.fusion
 from joinery import base
 
 
+def _read_dropdown(inputs: adsk.core.CommandInputs, input_id: str, default: str) -> str:
+    ctrl = adsk.core.DropDownCommandInput.cast(inputs.itemById(input_id))
+    if ctrl and ctrl.selectedItem:
+        return ctrl.selectedItem.name
+    return default
+
+
 def execute_sliding_dovetail(
     comp: adsk.fusion.Component,
     face: adsk.fusion.BRepFace,
-    edge: adsk.fusion.BRepEdge,
     inputs: adsk.core.CommandInputs,
 ) -> None:
-    """Cut a full-length dovetail-profiled dado slot across ``face``."""
+    """Cut a dovetail slot (negative) or add a male dovetail (positive) on ``face``."""
     offset = base.get_val(inputs, "jointOffset")
     neck_w = base.get_val(inputs, "jointWidth")
     depth = base.get_val(inputs, "jointDepth")
-    flare = depth / 7.0
+    direction = _read_dropdown(inputs, "dovetailDir", "Along Face (Long)")
+    polarity = _read_dropdown(inputs, "dovetailPolarity", "Slot (Negative / Cut)")
+
+    ang_ctrl = adsk.core.ValueCommandInput.cast(inputs.itemById("dovetailAngle"))
+    if ang_ctrl and ang_ctrl.value > 0:
+        flare = depth * math.tan(ang_ctrl.value)
+    else:
+        flare = depth / 7.0
 
     ref_sk = comp.sketches.add(face)
     u_min, v_min, u_max, v_max = base.face_bounds_2d(ref_sk, face)
-    p0 = ref_sk.modelToSketchSpace(edge.startVertex.geometry)
-    p1 = ref_sk.modelToSketchSpace(edge.endVertex.geometry)
+    u_span = u_max - u_min
+    v_span = v_max - v_min
+    mid_u = 0.5 * (u_min + u_max)
+    mid_v = 0.5 * (v_min + v_max)
 
-    du = abs(p0.x - p1.x)
-    dv = abs(p0.y - p1.y)
-    if du < dv:
-        u_edge = 0.5 * (p0.x + p1.x)
-        is_left = abs(u_edge - u_min) <= abs(u_edge - u_max)
-        c = u_min + offset + 0.5 * neck_w if is_left else u_max - offset - 0.5 * neck_w
-        mid_v = 0.5 * (v_min + v_max)
-        span = v_max - v_min
+    # Along Face runs parallel to the longer axis; cross-section varies on the shorter axis.
+    run_along_v = (v_span >= u_span) if direction.startswith("Along") else (v_span < u_span)
+    if run_along_v:
+        c = mid_u + offset
+        span = v_span
         lp0 = adsk.core.Point3D.create(u_min, mid_v, 0.0)
         lp1 = adsk.core.Point3D.create(u_max, mid_v, 0.0)
         axis_is_u = True
     else:
-        v_edge = 0.5 * (p0.y + p1.y)
-        is_bottom = abs(v_edge - v_min) <= abs(v_edge - v_max)
-        c = v_min + offset + 0.5 * neck_w if is_bottom else v_max - offset - 0.5 * neck_w
-        mid_u = 0.5 * (u_min + u_max)
-        span = u_max - u_min
+        c = mid_v + offset
+        span = u_span
         lp0 = adsk.core.Point3D.create(mid_u, v_min, 0.0)
         lp1 = adsk.core.Point3D.create(mid_u, v_max, 0.0)
         axis_is_u = False
@@ -52,21 +63,36 @@ def execute_sliding_dovetail(
     cut_plane = comp.constructionPlanes.add(p_in)
 
     d_sk = comp.sketches.add(cut_plane)
-    d_sk.name = "Sliding Dovetail Slot"
+    is_positive = polarity.startswith("Dovetail (Positive")
+    d_sk.name = "Sliding Dovetail (Positive)" if is_positive else "Sliding Dovetail Slot"
     half_n = 0.5 * neck_w
     half_b = half_n + flare
-    trap = [
-        (c - half_n, 0.01),
-        (c + half_n, 0.01),
-        (c + half_b, -depth),
-        (c - half_b, -depth),
-    ]
+
+    if is_positive:
+        trap = [
+            (c - half_n, -0.01),
+            (c + half_n, -0.01),
+            (c + half_b, depth),
+            (c - half_b, depth),
+        ]
+        op = adsk.fusion.FeatureOperations.JoinFeatureOperation
+        half_ext = span / 2.0
+    else:
+        trap = [
+            (c - half_n, 0.01),
+            (c + half_n, 0.01),
+            (c + half_b, -depth),
+            (c - half_b, -depth),
+        ]
+        op = adsk.fusion.FeatureOperations.CutFeatureOperation
+        half_ext = span / 2.0 + 0.05
+
     pts = []
     for coord, z_val in trap:
         p3_f = (
-            adsk.core.Point3D.create(coord, 0.5 * (v_min + v_max), z_val)
+            adsk.core.Point3D.create(coord, mid_v, z_val)
             if axis_is_u
-            else adsk.core.Point3D.create(0.5 * (u_min + u_max), coord, z_val)
+            else adsk.core.Point3D.create(mid_u, coord, z_val)
         )
         p2 = d_sk.modelToSketchSpace(ref_sk.sketchToModelSpace(p3_f))
         pts.append(adsk.core.Point3D.create(p2.x, p2.y, 0.0))
@@ -76,10 +102,6 @@ def execute_sliding_dovetail(
         lines.addByTwoPoints(pts[i], pts[(i + 1) % 4])
 
     if d_sk.profiles.count > 0:
-        ext_in = comp.features.extrudeFeatures.createInput(
-            d_sk.profiles.item(0), adsk.fusion.FeatureOperations.CutFeatureOperation
-        )
-        ext_in.setDistanceExtent(
-            True, adsk.core.ValueInput.createByReal(span / 2.0 + 0.05)
-        )
+        ext_in = comp.features.extrudeFeatures.createInput(d_sk.profiles.item(0), op)
+        ext_in.setDistanceExtent(True, adsk.core.ValueInput.createByReal(half_ext))
         comp.features.extrudeFeatures.add(ext_in)
