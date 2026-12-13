@@ -80,6 +80,33 @@ def compute_board_reference_params(
     return (offset, width)
 
 
+def pick_best_reference_edge(
+    face_bounds: Rect2D,
+    edge_candidates: list,
+    ref_bounds: Rect2D,
+):
+    """Pick the edge of ``face_bounds`` best aligned for cutting to ``ref_bounds``.
+
+    ``edge_candidates`` is a list of ``(edge_obj, p0, p1)``. Prefers edges whose
+    measured cut width fits strictly inside the face span perpendicular to the edge,
+    breaking ties by smallest ``(offset, width)``.
+    """
+    u_min, v_min, u_max, v_max = face_bounds
+    u_span = max(0.0, u_max - u_min)
+    v_span = max(0.0, v_max - v_min)
+    scored = []
+    for edge_obj, p0, p1 in edge_candidates:
+        offset, width = compute_board_reference_params(face_bounds, p0, p1, ref_bounds)
+        du = abs(p0[0] - p1[0])
+        dv = abs(p0[1] - p1[1])
+        perp_span = u_span if du < dv else v_span
+        fits = 1e-4 < width < perp_span - 1e-4
+        scored.append((0 if fits else 1, offset, width, edge_obj))
+    scored.sort(key=lambda item: (item[0], item[1], item[2]))
+    _, best_off, best_w, best_edge = scored[0]
+    return (best_edge, best_off, best_w)
+
+
 def compute_centered_rect(
     face_bounds: Rect2D,
     short_dim: float,

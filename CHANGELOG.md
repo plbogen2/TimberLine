@@ -2,6 +2,15 @@
 
 All notable changes to **TimberLine** are documented in this file.
 
+## [1.9.4] - 2026-12-13
+### Improved
+- **Add Joinery UX:** Selecting a **Reference Board** now auto-fills **Depth** (thickness of the mating board) as well as **Width**/**Offset**, and automatically picks the best matching **Reference Edge** if none is selected.
+- **Add Joinery Live Preview & Guidance:** Added a live viewport preview (`executePreview`) and a dynamic **How to Use** prompt inside the **Add Joinery** dialog.
+
+## [1.9.3] - 2026-12-13
+### Fixed
+- **Face-Sketch Profile Filtering:** Added `collect_profiles_in_rects` so sketches created on a `BRepFace` never extrude the projected outer face boundary or outside overcut slivers, and batched multi-slot cuts (`Box Joint`, `Biscuit Slot`, `Tongue`) into a single sketch so `face` is never invalidated mid-loop.
+
 ## [1.9.2] - 2026-12-01
 ### Added
 - **In-Fusion E2E Test Runner** (`tests/e2e_fusion_mcp.py`) runnable via `fusion-cad-mcp` `execute` or Fusion Scripts, verifying real geometry creation and volume/dimension assertions across **Create Lumber**, **Attach Board**, **Convert Corner**, **Fill Panel**, **Add Joinery** (all 20 joint types), and **Cut List & Kerf**.

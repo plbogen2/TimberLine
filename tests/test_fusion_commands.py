@@ -660,8 +660,68 @@ class TestFusionCommands(unittest.TestCase):
         self.assertEqual(collected.count, 1)
         self.assertIs(collected.item(0), inside_prof)
 
+        body = make_fake_body("EmptyRects", 3.81, 30.0, 8.89, parent=self.design.rootComponent)
         joinery_base.cut_rects_on_face(
             self.design.rootComponent, None, [], 1.0, "NoOp"
+        )
+
+    def test_joinery_ref_board_without_edge_and_preview(self):
+        import joinery_tools
+
+        face_bounds = (0.0, 0.0, 28.575, 243.84)
+        ref_bounds = (28.575, 0.0, 272.415, 3.81)
+        edges = [
+            ("x_edge", (28.575, 0.0), (28.575, 243.84)),
+            ("y0_edge", (0.0, 0.0), (28.575, 0.0)),
+        ]
+        best_edge, off, w = joinery_tools.pick_best_reference_edge(
+            face_bounds, edges, ref_bounds
+        )
+        self.assertEqual(best_edge, "y0_edge")
+        self.assertAlmostEqual(off, 0.0, places=4)
+        self.assertAlmostEqual(w, 3.81, places=4)
+
+        handlers = []
+        cmd = FakeCommand()
+        joinery_command.JoineryCommandCreatedHandler(handlers).notify(
+            types.SimpleNamespace(command=cmd)
+        )
+        inputs = cmd.commandInputs
+        face, edge = _make_fake_face_and_edge(self.design.rootComponent)
+        face.edges = FakeCollection([edge])
+        board_b = make_fake_body("1x2", 243.84, 3.81, 1.905, parent=self.design.rootComponent)
+        board_b.boundingBox.minPoint.x = 28.575
+        board_b.boundingBox.maxPoint.x = 272.415
+
+        inputs.itemById("jointFace").set_entities([face])
+        inputs.itemById("refBoard").set_entities([board_b])
+
+        val = cmd.validateInputs.handlers[0]
+        v_args = types.SimpleNamespace(inputs=inputs, areInputsValid=False)
+        val.notify(v_args)
+        self.assertTrue(v_args.areInputsValid)
+
+        chg = cmd.inputChanged.handlers[0]
+        chg.notify(types.SimpleNamespace(inputs=inputs, input=inputs.itemById("refBoard")))
+
+        prev_args = types.SimpleNamespace(command=cmd, isValidResult=False)
+        cmd.executePreview.handlers[0].notify(prev_args)
+        self.assertTrue(prev_args.isValidResult)
+
+        # Also test _resolve_edge_for_reference when face has no edges
+        empty_face = types.SimpleNamespace(edges=types.SimpleNamespace(count=0))
+        self.assertEqual(
+            joinery_command._resolve_edge_for_reference(
+                types.SimpleNamespace(), empty_face, face_bounds, ref_bounds
+            ),
+            (None, 0.0, 0.0),
+        )
+        # And _measure_ref_depth_into_face fallback when ref_body sits above face
+        sk_above = types.SimpleNamespace(
+            modelToSketchSpace=lambda pt: types.SimpleNamespace(z=pt.z + 5.0)
+        )
+        self.assertGreater(
+            joinery_command._measure_ref_depth_into_face(sk_above, board_b), 0.0
         )
 
 
