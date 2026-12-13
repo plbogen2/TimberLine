@@ -266,7 +266,7 @@ class LumberPreviewHandler(adsk.core.CommandEventHandler):
             _build_stock(state)
             args.isValidResult = True
         except Exception:
-            pass
+            fusion_ui.log_exception("LumberPreviewHandler")
 
 
 class LumberInputChangedHandler(adsk.core.InputChangedEventHandler):
@@ -349,7 +349,7 @@ class LumberInputChangedHandler(adsk.core.InputChangedEventHandler):
                 if orient_dd:
                     orient_dd.isEnabled = plane_sel.selectionCount == 0
         except Exception:
-            pass
+            fusion_ui.log_exception("LumberInputChangedHandler")
 
 
 class LumberValidateHandler(adsk.core.ValidateInputsEventHandler):
@@ -561,6 +561,7 @@ def _reload_submodules() -> None:
         "attach_command",
         "corner_command",
         "panel_command",
+        "joinery_ref",
         "joinery_command",
         "kerf_command",
         "operations_command",

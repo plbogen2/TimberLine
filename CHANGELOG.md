@@ -2,6 +2,10 @@
 
 All notable changes to **TimberLine** are documented in this file.
 
+## [1.10.2] - 2026-12-13
+### Refactored
+- **Code Quality & Cleanup:** Extracted `joinery_ref.py` from `joinery_command.py`, deduplicated `face_bounds_2d` and `measure_body_depth_into_face` into `joinery/base.py`, refactored `compute_corner_cuts` into a strategy dispatch map, hid temporary construction sketches in `sliding_dovetail.py` and `scarf.py`, and replaced silent `except Exception: pass` blocks with `fusion_ui.log_exception`.
+
 ## [1.10.1] - 2026-12-13
 ### Improved
 - **Finger-Width Box Joints:** Replaced fixed 3/5-finger presets in **Convert Corner** with a single **Box Joint** option and a **Finger Width** input (`0.5 in` default) that tiles across the full board width; updated **Box Joint (Even/Odd Slots)** in **Add Joinery** to use **Finger Width** (`0.5 in`) as well.

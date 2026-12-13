@@ -1,9 +1,17 @@
 """Shared Autodesk Fusion UI registration helpers."""
 
 import os
+import traceback
 from typing import Callable, List
 
 import adsk.core
+
+
+def log_exception(context: str) -> None:
+    """Log non-fatal handler exceptions to Fusion's text console instead of swallowing."""
+    app = adsk.core.Application.get()
+    if app and hasattr(app, "log"):
+        app.log(f"[TimberLine] {context}:\n{traceback.format_exc()}")
 
 
 def _remove_legacy_control(

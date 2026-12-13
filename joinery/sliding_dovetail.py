@@ -73,6 +73,7 @@ def execute_sliding_dovetail(
 
     axis_line = ref_sk.sketchCurves.sketchLines.addByTwoPoints(lp0, lp1)
     axis_line.isConstruction = True
+    ref_sk.isVisible = False
 
     p_in = comp.constructionPlanes.createInput()
     p_in.setByAngle(axis_line, adsk.core.ValueInput.createByString("90 deg"), face)

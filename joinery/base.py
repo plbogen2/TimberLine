@@ -18,6 +18,24 @@ def face_bounds_2d(
     return (min(us), min(vs), max(us), max(vs))
 
 
+def measure_body_depth_into_face(
+    sketch: adsk.fusion.Sketch, body, fallback_span: bool = False
+) -> float:
+    """Measure how deep ``body`` extends behind ``sketch``'s plane (``-Z``)."""
+    bb = body.boundingBox
+    zs = []
+    for x in (bb.minPoint.x, bb.maxPoint.x):
+        for y in (bb.minPoint.y, bb.maxPoint.y):
+            for z in (bb.minPoint.z, bb.maxPoint.z):
+                zs.append(
+                    sketch.modelToSketchSpace(adsk.core.Point3D.create(x, y, z)).z
+                )
+    depth = -min(zs)
+    if depth > 1e-4:
+        return depth
+    return max(0.0, max(zs) - min(zs)) if fallback_span else 0.0
+
+
 def target_component_for_face(
     design: adsk.fusion.Design, face: adsk.fusion.BRepFace
 ) -> adsk.fusion.Component:

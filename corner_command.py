@@ -220,7 +220,7 @@ class CornerPreviewHandler(adsk.core.CommandEventHandler):
             _execute_convert_corner(args.command.commandInputs, record_log=False)
             args.isValidResult = True
         except Exception:
-            pass
+            fusion_ui.log_exception("CornerPreviewHandler")
 
 
 class CornerInputChangedHandler(adsk.core.InputChangedEventHandler):
@@ -235,7 +235,7 @@ class CornerInputChangedHandler(adsk.core.InputChangedEventHandler):
                 if fw_in:
                     fw_in.isVisible = jt == "Box Joint"
         except Exception:
-            pass
+            fusion_ui.log_exception("CornerInputChangedHandler")
 
 
 class CornerValidateHandler(adsk.core.ValidateInputsEventHandler):

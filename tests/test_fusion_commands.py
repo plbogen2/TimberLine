@@ -711,23 +711,26 @@ class TestFusionCommands(unittest.TestCase):
         cmd.executePreview.handlers[0].notify(prev_args)
         self.assertTrue(prev_args.isValidResult)
 
-        # Also test _resolve_edge_for_reference when face has no edges
+        import joinery_ref
+        from joinery import base as joinery_base
+
+        # Also test resolve_edge_for_reference when face has no edges
         empty_face = types.SimpleNamespace(edges=types.SimpleNamespace(count=0))
         self.assertEqual(
-            joinery_command._resolve_edge_for_reference(
+            joinery_ref.resolve_edge_for_reference(
                 types.SimpleNamespace(), empty_face, face_bounds, ref_bounds
             ),
             (None, 0.0, 0.0),
         )
-        # And _measure_ref_depth_into_face fallback when ref_body sits above face
+        # And measure_body_depth_into_face fallback when ref_body sits above face
         sk_above = types.SimpleNamespace(
             modelToSketchSpace=lambda pt: types.SimpleNamespace(z=pt.z + 5.0)
         )
         self.assertGreater(
-            joinery_command._measure_ref_depth_into_face(sk_above, board_b), 0.0
+            joinery_base.measure_body_depth_into_face(sk_above, board_b, fallback_span=True), 0.0
         )
 
-        # Pure-math _compute_ref_params_on_face (no sketch in InputChanged)
+        # Pure-math compute_ref_params_on_face (no sketch in InputChanged)
         plane_geom = types.SimpleNamespace(
             origin=FakePoint3D(0.0, 0.0, 0.0),
             uDirection=types.SimpleNamespace(x=1.0, y=0.0, z=0.0),
@@ -736,15 +739,15 @@ class TestFusionCommands(unittest.TestCase):
         )
         face.geometry = plane_geom
         adsk.core.Plane = types.SimpleNamespace(cast=lambda obj: obj if obj is plane_geom else None)
-        self.assertIsNotNone(joinery_command._compute_ref_params_on_face(face, board_b))
-        self.assertIsNotNone(joinery_command._compute_ref_params_on_face(face, board_b, edge=edge))
+        self.assertIsNotNone(joinery_ref.compute_ref_params_on_face(face, board_b))
+        self.assertIsNotNone(joinery_ref.compute_ref_params_on_face(face, board_b, edge=edge))
         face_no_edges = types.SimpleNamespace(
             geometry=plane_geom,
             vertices=face.vertices,
             edges=types.SimpleNamespace(count=0),
         )
         self.assertEqual(
-            joinery_command._compute_ref_params_on_face(face_no_edges, board_b),
+            joinery_ref.compute_ref_params_on_face(face_no_edges, board_b),
             (0.0, 0.0, 1.905),
         )
 

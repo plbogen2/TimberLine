@@ -34,33 +34,6 @@ _ATTACH_UI_CONFIG: Dict[str, List[Tuple[str, str, str]]] = {
 }
 
 
-def _face_bounds_2d(
-    sketch: adsk.fusion.Sketch, face: adsk.fusion.BRepFace
-) -> attach_planner.Rect2D:
-    us = []
-    vs = []
-    for i in range(face.vertices.count):
-        pt = sketch.modelToSketchSpace(face.vertices.item(i).geometry)
-        us.append(pt.x)
-        vs.append(pt.y)
-    return (min(us), min(vs), max(us), max(vs))
-
-
-def _measure_body_depth_behind_face(
-    sketch: adsk.fusion.Sketch, body: adsk.fusion.BRepBody
-) -> float:
-    if not body:
-        return 0.0
-    bb = body.boundingBox
-    zs = []
-    for x in (bb.minPoint.x, bb.maxPoint.x):
-        for y in (bb.minPoint.y, bb.maxPoint.y):
-            for z in (bb.minPoint.z, bb.maxPoint.z):
-                pt = sketch.modelToSketchSpace(adsk.core.Point3D.create(x, y, z))
-                zs.append(pt.z)
-    return max(0.0, -min(zs))
-
-
 def _cut_profiles(
     comp: adsk.fusion.Component,
     sketch: adsk.fusion.Sketch,
@@ -201,10 +174,16 @@ def _execute_attach(inputs: adsk.core.CommandInputs, record_log: bool = True) ->
     outer_angle_deg = angle_rad * (180.0 / 3.141592653589793) if angle_rad > 0 else 90.0
 
     ref_sketch = existing_comp.sketches.add(face)
-    bounds = _face_bounds_2d(ref_sketch, face)
+    bounds = joinery_base.face_bounds_2d(ref_sketch, face)
     p0 = ref_sketch.modelToSketchSpace(edge.startVertex.geometry)
     p1 = ref_sketch.modelToSketchSpace(edge.endVertex.geometry)
-    existing_depth_cm = _measure_body_depth_behind_face(ref_sketch, existing_body)
+    existing_depth_cm = (
+        joinery_base.measure_body_depth_into_face(
+            ref_sketch, existing_body, fallback_span=False
+        )
+        if existing_body
+        else 0.0
+    )
 
     plan = attach_planner.compute_attach_plan(
         face_bounds=bounds,
@@ -364,7 +343,7 @@ class AttachInputChangedHandler(adsk.core.InputChangedEventHandler):
                 ctrl.expression = expr
                 ctrl.isVisible = True
         except Exception:
-            pass
+            fusion_ui.log_exception("AttachInputChangedHandler")
 
 
 class AttachValidateHandler(adsk.core.ValidateInputsEventHandler):

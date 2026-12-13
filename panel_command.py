@@ -106,7 +106,7 @@ def _cut_panel_into_board(
     try:
         comb.add(comb_in)
     except RuntimeError:
-        pass
+        fusion_ui.log_exception("FillPanel.cut_panel_into_board")
 
 
 def _execute_fill_panel(
@@ -173,7 +173,7 @@ class PanelPreviewHandler(adsk.core.CommandEventHandler):
             _execute_fill_panel(args.command.commandInputs, record_log=False)
             args.isValidResult = True
         except Exception:
-            pass
+            fusion_ui.log_exception("PanelPreviewHandler")
 
 
 class PanelValidateHandler(adsk.core.ValidateInputsEventHandler):

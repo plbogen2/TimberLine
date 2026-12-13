@@ -230,6 +230,7 @@ def _run_all_checks_inner(design: adsk.fusion.Design) -> list:
             "cornerBoardB": _FakeInput(entities=[cb]),
             "cornerJointType": _FakeInput(selected_name=c_jt),
             "cornerAxis": _FakeInput(selected_name="Auto (Thinnest)"),
+            "cornerFingerWidth": _FakeInput(value=lumber_catalog.inches_to_cm(0.5)),
         })
         corner_command._execute_convert_corner(corner_inputs, record_log=True)
         assert ca.volume > 0 and cb.volume > 0
@@ -297,6 +298,9 @@ def _run_all_checks_inner(design: adsk.fusion.Design) -> list:
             "holeDia": _FakeInput(value=lumber_catalog.inches_to_cm(0.375)),
             "pilotDia": _FakeInput(value=lumber_catalog.inches_to_cm(0.15625)),
             "holeInset": _FakeInput(value=lumber_catalog.inches_to_cm(1.0)),
+            "dovetailDir": _FakeInput(selected_name="Along Face (Long)"),
+            "dovetailPolarity": _FakeInput(selected_name="Slot (Negative / Cut)"),
+            "dovetailAngle": _FakeInput(value=0.174533),
         })
         joinery_command._execute_joinery(j_inputs)
         assert target_b.volume < v0 and target_b.volume > 0, f"{jt} did not cut body"

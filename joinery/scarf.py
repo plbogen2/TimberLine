@@ -17,6 +17,7 @@ def execute_scarf(
     depth = base.get_val(inputs, "jointDepth")
 
     ref_sk = comp.sketches.add(face)
+    ref_sk.isVisible = False
     u_min, v_min, u_max, v_max = base.face_bounds_2d(ref_sk, face)
     p0 = ref_sk.modelToSketchSpace(edge.startVertex.geometry)
     p1 = ref_sk.modelToSketchSpace(edge.endVertex.geometry)
