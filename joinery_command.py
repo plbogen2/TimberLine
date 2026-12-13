@@ -173,15 +173,82 @@ def _project_body_bounds_2d(
 
 def _hint_for_joint(jt: str) -> str:
     if jt in _TWO_BOARD_JOINTS:
-        return "Select Target Board (to cut) and Reference Board (overlapping mating board)."
+        return "1) Target Board (to cut)\n2) Reference Board (overlapping board)"
     if jt in _BOARD_REF_JOINTS:
         return (
-            "Select Target Face, then pick an Edge OR a Reference Board "
-            "(auto-sizes width, offset, and depth)."
+            "1) Target Face to cut\n"
+            "2) Reference Board (auto-fits width & depth) OR Reference Edge"
         )
     if jt in _EDGE_REQUIRED_JOINTS:
-        return "Select Target Face and the Reference Edge to run along."
-    return "Select Target Face to cut."
+        return "1) Target Face to cut\n2) Reference Edge to run along"
+    return "1) Target Face to cut"
+
+
+def _face_plane_basis(face):
+    """Return ``(origin, u_dir, v_dir, normal)`` for a planar BRepFace, or None."""
+    geom = getattr(face, "geometry", None)
+    plane = adsk.core.Plane.cast(geom) if geom is not None else None
+    if plane is None:
+        return None
+    return (plane.origin, plane.uDirection, plane.vDirection, plane.normal)
+
+
+def _project_pt_on_basis(pt, basis):
+    origin, u_dir, v_dir, normal = basis
+    dx = pt.x - origin.x
+    dy = pt.y - origin.y
+    dz = pt.z - origin.z
+    return (
+        dx * u_dir.x + dy * u_dir.y + dz * u_dir.z,
+        dx * v_dir.x + dy * v_dir.y + dz * v_dir.z,
+        dx * normal.x + dy * normal.y + dz * normal.z,
+    )
+
+
+def _compute_ref_params_on_face(face, ref_body, edge=None):
+    """Compute ``(offset_cm, width_cm, ref_depth_cm)`` without mutating the timeline."""
+    basis = _face_plane_basis(face)
+    if basis is None:
+        return None
+    f_us, f_vs = [], []
+    for i in range(face.vertices.count):
+        u, v, _ = _project_pt_on_basis(face.vertices.item(i).geometry, basis)
+        f_us.append(u)
+        f_vs.append(v)
+    bounds = (min(f_us), min(f_vs), max(f_us), max(f_vs))
+
+    bb = ref_body.boundingBox
+    r_us, r_vs, r_zs = [], [], []
+    for x in (bb.minPoint.x, bb.maxPoint.x):
+        for y in (bb.minPoint.y, bb.maxPoint.y):
+            for z in (bb.minPoint.z, bb.maxPoint.z):
+                u, v, zn = _project_pt_on_basis(adsk.core.Point3D.create(x, y, z), basis)
+                r_us.append(u)
+                r_vs.append(v)
+                r_zs.append(zn)
+    ref_bounds = (min(r_us), min(r_vs), max(r_us), max(r_vs))
+    depth = -min(r_zs)
+    if depth <= 1e-4:
+        depth = max(0.0, max(r_zs) - min(r_zs))
+
+    if edge is not None:
+        u0, v0, _ = _project_pt_on_basis(edge.startVertex.geometry, basis)
+        u1, v1, _ = _project_pt_on_basis(edge.endVertex.geometry, basis)
+        off, w = joinery_tools.compute_board_reference_params(
+            bounds, (u0, v0), (u1, v1), ref_bounds
+        )
+        return (off, w, depth)
+
+    candidates = []
+    for i in range(face.edges.count):
+        e = face.edges.item(i)
+        u0, v0, _ = _project_pt_on_basis(e.startVertex.geometry, basis)
+        u1, v1, _ = _project_pt_on_basis(e.endVertex.geometry, basis)
+        candidates.append((e, (u0, v0), (u1, v1)))
+    if not candidates:
+        return (0.0, 0.0, depth)
+    _, off, w = joinery_tools.pick_best_reference_edge(bounds, candidates, ref_bounds)
+    return (off, w, depth)
 
 
 def _measure_ref_depth_into_face(sketch: adsk.fusion.Sketch, ref_body) -> float:
@@ -240,24 +307,34 @@ def _apply_board_reference(inputs: adsk.core.CommandInputs) -> None:
 
     face = adsk.fusion.BRepFace.cast(face_sel.selection(0).entity)
     ref_body = ref_sel.selection(0).entity
-    comp = joinery_base.target_component_for_face(design, face)
+    edge = (
+        adsk.fusion.BRepEdge.cast(edge_sel.selection(0).entity)
+        if edge_sel and edge_sel.selectionCount > 0
+        else None
+    )
+    if edge is not None and getattr(edge, "body", None) not in (None, face.body):
+        edge = None
 
-    sketch = comp.sketches.add(face)
-    bounds = joinery_base.face_bounds_2d(sketch, face)
-    ref_bounds = _project_body_bounds_2d(sketch, ref_body)
-    ref_depth_cm = _measure_ref_depth_into_face(sketch, ref_body)
-    if edge_sel and edge_sel.selectionCount > 0:
-        edge = adsk.fusion.BRepEdge.cast(edge_sel.selection(0).entity)
-        p0 = sketch.modelToSketchSpace(edge.startVertex.geometry)
-        p1 = sketch.modelToSketchSpace(edge.endVertex.geometry)
-        offset_cm, width_cm = joinery_tools.compute_board_reference_params(
-            bounds, (p0.x, p0.y), (p1.x, p1.y), ref_bounds
-        )
+    pure = _compute_ref_params_on_face(face, ref_body, edge=edge)
+    if pure is not None:
+        offset_cm, width_cm, ref_depth_cm = pure
     else:
-        _, offset_cm, width_cm = _resolve_edge_for_reference(
-            sketch, face, bounds, ref_bounds
-        )
-    sketch.deleteMe()
+        comp = joinery_base.target_component_for_face(design, face)
+        sketch = comp.sketches.add(face)
+        bounds = joinery_base.face_bounds_2d(sketch, face)
+        ref_bounds = _project_body_bounds_2d(sketch, ref_body)
+        ref_depth_cm = _measure_ref_depth_into_face(sketch, ref_body)
+        if edge is not None:
+            p0 = sketch.modelToSketchSpace(edge.startVertex.geometry)
+            p1 = sketch.modelToSketchSpace(edge.endVertex.geometry)
+            offset_cm, width_cm = joinery_tools.compute_board_reference_params(
+                bounds, (p0.x, p0.y), (p1.x, p1.y), ref_bounds
+            )
+        else:
+            _, offset_cm, width_cm = _resolve_edge_for_reference(
+                sketch, face, bounds, ref_bounds
+            )
+        sketch.deleteMe()
 
     if width_cm > 0:
         adsk.core.ValueCommandInput.cast(inputs.itemById("jointWidth")).value = width_cm
@@ -299,10 +376,18 @@ def _execute_joinery(inputs: adsk.core.CommandInputs) -> None:
             if edge_sel and edge_sel.selectionCount > 0
             else None
         )
+        foreign_body = None
+        if edge is not None and getattr(edge, "body", None) not in (None, face.body):
+            foreign_body = edge.body
+            edge = None
         if edge is None and jt in _BOARD_REF_JOINTS:
             ref_sel = adsk.core.SelectionCommandInput.cast(inputs.itemById("refBoard"))
-            if ref_sel and ref_sel.selectionCount > 0:
-                ref_body = ref_sel.selection(0).entity
+            ref_body = (
+                ref_sel.selection(0).entity
+                if ref_sel and ref_sel.selectionCount > 0
+                else foreign_body
+            )
+            if ref_body is not None:
                 sk = comp.sketches.add(face)
                 bounds = joinery_base.face_bounds_2d(sk, face)
                 ref_bounds = _project_body_bounds_2d(sk, ref_body)
@@ -342,8 +427,12 @@ class JoineryPreviewHandler(adsk.core.CommandEventHandler):
         try:
             _execute_joinery(args.command.commandInputs)
             args.isValidResult = True
-        except Exception:
-            pass
+        except Exception as exc:
+            hint_box = adsk.core.TextBoxCommandInput.cast(
+                args.command.commandInputs.itemById("joineryHint")
+            )
+            if hint_box:
+                hint_box.text = f"Preview error: {exc}"
 
 
 class JoineryInputChangedHandler(adsk.core.InputChangedEventHandler):
@@ -441,6 +530,10 @@ class JoineryCommandCreatedHandler(adsk.core.CommandCreatedEventHandler):
     def notify(self, args: adsk.core.CommandCreatedEventArgs):
         try:
             cmd = args.command
+            if hasattr(cmd, "setDialogInitialSize"):
+                cmd.setDialogInitialSize(420, 500)
+            if hasattr(cmd, "setDialogMinimumSize"):
+                cmd.setDialogMinimumSize(360, 380)
             inputs = cmd.commandInputs
 
             jt_dd = inputs.addDropDownCommandInput(
@@ -450,7 +543,7 @@ class JoineryCommandCreatedHandler(adsk.core.CommandCreatedEventHandler):
                 jt_dd.listItems.add(jt, idx == 0, "")
 
             inputs.addTextBoxCommandInput(
-                "joineryHint", "How to Use", _hint_for_joint(JOINT_TYPES[0]), 2, True
+                "joineryHint", "How to Use", _hint_for_joint(JOINT_TYPES[0]), 3, True
             )
 
             face_sel = inputs.addSelectionInput(
@@ -466,19 +559,19 @@ class JoineryCommandCreatedHandler(adsk.core.CommandCreatedEventHandler):
             tgt_sel.setSelectionLimits(0, 1)
             tgt_sel.isVisible = False
 
-            edge_sel = inputs.addSelectionInput(
-                "jointEdge", "Reference Edge", "Select the edge on that face"
-            )
-            edge_sel.addSelectionFilter("Edges")
-            edge_sel.setSelectionLimits(0, 1)
-
             ref_sel = inputs.addSelectionInput(
                 "refBoard",
                 "Reference Board",
-                "Optional: select mating board to auto-size width/offset",
+                "Optional: select mating board to auto-size width & depth",
             )
             ref_sel.addSelectionFilter("Bodies")
             ref_sel.setSelectionLimits(0, 1)
+
+            edge_sel = inputs.addSelectionInput(
+                "jointEdge", "Reference Edge", "Optional if Reference Board is picked"
+            )
+            edge_sel.addSelectionFilter("Edges")
+            edge_sel.setSelectionLimits(0, 1)
 
             inputs.addValueInput(
                 "jointOffset", "Offset from Edge", "in", adsk.core.ValueInput.createByString("6 in")

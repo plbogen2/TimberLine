@@ -724,6 +724,61 @@ class TestFusionCommands(unittest.TestCase):
             joinery_command._measure_ref_depth_into_face(sk_above, board_b), 0.0
         )
 
+        # Pure-math _compute_ref_params_on_face (no sketch in InputChanged)
+        plane_geom = types.SimpleNamespace(
+            origin=FakePoint3D(0.0, 0.0, 0.0),
+            uDirection=types.SimpleNamespace(x=1.0, y=0.0, z=0.0),
+            vDirection=types.SimpleNamespace(x=0.0, y=1.0, z=0.0),
+            normal=types.SimpleNamespace(x=0.0, y=0.0, z=1.0),
+        )
+        face.geometry = plane_geom
+        adsk.core.Plane = types.SimpleNamespace(cast=lambda obj: obj if obj is plane_geom else None)
+        self.assertIsNotNone(joinery_command._compute_ref_params_on_face(face, board_b))
+        self.assertIsNotNone(joinery_command._compute_ref_params_on_face(face, board_b, edge=edge))
+        face_no_edges = types.SimpleNamespace(
+            geometry=plane_geom,
+            vertices=face.vertices,
+            edges=types.SimpleNamespace(count=0),
+        )
+        self.assertEqual(
+            joinery_command._compute_ref_params_on_face(face_no_edges, board_b),
+            (0.0, 0.0, 1.905),
+        )
+
+        # Foreign edge (user clicked edge on board_b instead of board_a) falls back to board_b
+        foreign_edge = types.SimpleNamespace(
+            body=board_b,
+            startVertex=edge.startVertex,
+            endVertex=edge.endVertex,
+        )
+        inputs.itemById("jointEdge").set_entities([foreign_edge])
+        inputs.itemById("refBoard").set_entities([])
+        joinery_command._execute_joinery(inputs)
+        inputs.itemById("refBoard").set_entities([board_b])
+        chg.notify(types.SimpleNamespace(inputs=inputs, input=inputs.itemById("refBoard")))
+
+        # Preview error populates joineryHint instead of failing silently
+        bad_prev = types.SimpleNamespace(
+            command=types.SimpleNamespace(
+                commandInputs=types.SimpleNamespace(
+                    itemById=lambda k: inputs.itemById("joineryHint") if k == "joineryHint" else None
+                )
+            ),
+            isValidResult=False,
+        )
+        # Force _execute_joinery to raise by passing broken inputs with jointType raising
+        broken_inputs = types.SimpleNamespace(
+            itemById=lambda k: inputs.itemById("joineryHint") if k == "joineryHint" else MagicMock(side_effect=RuntimeError("bad"))()
+        )
+        # Simpler: mock _execute_joinery temporarily
+        orig_exec = joinery_command._execute_joinery
+        joinery_command._execute_joinery = MagicMock(side_effect=RuntimeError("preview boom"))
+        try:
+            cmd.executePreview.handlers[0].notify(bad_prev)
+            self.assertIn("preview boom", inputs.itemById("joineryHint").text)
+        finally:
+            joinery_command._execute_joinery = orig_exec
+
 
 if __name__ == "__main__":
     unittest.main()

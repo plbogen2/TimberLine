@@ -2,6 +2,10 @@
 
 All notable changes to **TimberLine** are documented in this file.
 
+## [1.9.6] - 2026-12-13
+### Fixed
+- **Add Joinery Dialog & Live Preview:** Eliminated timeline sketch creation/deletion inside `InputChangedEventHandler` using pure-math plane projection (`_compute_ref_params_on_face`), ordered **Reference Board** before **Reference Edge**, handled foreign-board edge clicks gracefully, enlarged the dialog (`420×500`) with a 3-row **How to Use** box, and surfaced any preview error directly in **How to Use**.
+
 ## [1.9.5] - 2026-12-13
 ### Fixed
 - **Add-In Hot Reload:** Reload all TimberLine submodules inside `run(context)` so stopping and re-running TimberLine in Fusion's Add-Ins dialog immediately picks up updated code without restarting Fusion.
