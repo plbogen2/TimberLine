@@ -47,6 +47,7 @@ _EDGE_REQUIRED_JOINTS = set(joinery.EDGE_JOINTS.keys())
 _BOARD_REF_JOINTS = {
     "Rabbet",
     "Dado / Groove",
+    "Sliding Dovetail",
     "Half-Lap",
     "Mortise",
     "Bridle (Open Mortise)",
@@ -384,7 +385,7 @@ def _apply_board_reference(inputs: adsk.core.CommandInputs) -> None:
     if ref_depth_cm > 1e-4:
         depth_cm = 0.5 * ref_depth_cm if jt == "Half-Lap" else ref_depth_cm
         adsk.core.ValueCommandInput.cast(inputs.itemById("jointDepth")).value = depth_cm
-    if jt in ("Dado / Groove", "Half-Lap"):
+    if jt in ("Dado / Groove", "Sliding Dovetail", "Half-Lap"):
         off_in = adsk.core.ValueCommandInput.cast(inputs.itemById("jointOffset"))
         off_in.value = offset_cm
         if jt == "Half-Lap" and offset_cm > 1e-4:

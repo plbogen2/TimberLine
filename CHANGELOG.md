@@ -2,6 +2,10 @@
 
 All notable changes to **TimberLine** are documented in this file.
 
+## [1.9.8] - 2026-12-13
+### Improved
+- **Sliding Dovetail Reference Board Support:** Added **Sliding Dovetail** to `_BOARD_REF_JOINTS` so picking a **Reference Board** auto-fills the matching edge, **Offset from Edge**, **Neck Width**, and **Depth**.
+
 ## [1.9.7] - 2026-12-13
 ### Improved
 - **Add Joinery UI Polish:** Fixed parameter labels (`Finger Count`, `Tail Count`, `Pin Count`, `Slot Count`, `End Inset`, `Pilot Dia`), added `#20 / #10 / #0` **Biscuit Size** presets for `Biscuit Slot`, and added **Reference Board** auto-sizing for `Mortise` and `Bridle (Open Mortise)`.
