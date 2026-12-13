@@ -2,6 +2,10 @@
 
 All notable changes to **TimberLine** are documented in this file.
 
+## [1.9.5] - 2026-12-13
+### Fixed
+- **Add-In Hot Reload:** Reload all TimberLine submodules inside `run(context)` so stopping and re-running TimberLine in Fusion's Add-Ins dialog immediately picks up updated code without restarting Fusion.
+
 ## [1.9.4] - 2026-12-13
 ### Improved
 - **Add Joinery UX:** Selecting a **Reference Board** now auto-fills **Depth** (thickness of the mating board) as well as **Width**/**Offset**, and automatically picks the best matching **Reference Edge** if none is selected.

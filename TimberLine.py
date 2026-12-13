@@ -5,6 +5,7 @@ and sheet stock (3/4" plywood, 1/2" plywood, MDF, Baltic birch) using nominal
 sizes instead of typing actual dimensions like 1.5 x 3.5 or 23/32.
 """
 
+import importlib
 import os
 import sys
 import traceback
@@ -530,8 +531,49 @@ class LumberCommandCreatedHandler(adsk.core.CommandCreatedEventHandler):
                 )
 
 
+def _reload_submodules() -> None:
+    """Reload TimberLine submodules so Stop/Run in Fusion picks up updates."""
+    ordered = [
+        "lumber_catalog",
+        "operation_log",
+        "fusion_ui",
+        "joinery_tools",
+        "joinery.base",
+        "joinery.birdsmouth",
+        "joinery.biscuit",
+        "joinery.bowtie",
+        "joinery.box_joint",
+        "joinery.bridle",
+        "joinery.dovetail",
+        "joinery.dowel_holes",
+        "joinery.edge_cuts",
+        "joinery.housing_2board",
+        "joinery.mortise_tenon",
+        "joinery.pocket_holes",
+        "joinery.scarf",
+        "joinery.sliding_dovetail",
+        "joinery.tongue_groove",
+        "joinery",
+        "attach_planner",
+        "corner_planner",
+        "panel_planner",
+        "kerf_planner",
+        "attach_command",
+        "corner_command",
+        "panel_command",
+        "joinery_command",
+        "kerf_command",
+        "operations_command",
+    ]
+    for mod_name in ordered:
+        mod = sys.modules.get(mod_name)
+        if mod is not None:
+            importlib.reload(mod)
+
+
 def run(context):
     try:
+        _reload_submodules()
         app = adsk.core.Application.get()
         ui = app.userInterface
 
