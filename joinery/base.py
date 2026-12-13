@@ -27,6 +27,43 @@ def target_component_for_face(
     return design.activeComponent
 
 
+def poly_bbox(poly: list) -> joinery_tools.Rect2D:
+    """Return ``(u_min, v_min, u_max, v_max)`` bounding box of 2D polygon points."""
+    xs = [p[0] for p in poly]
+    ys = [p[1] for p in poly]
+    return (min(xs), min(ys), max(xs), max(ys))
+
+
+def collect_profiles_in_rects(
+    sketch: adsk.fusion.Sketch,
+    rects: list,
+    tol: float = 1e-3,
+) -> adsk.core.ObjectCollection:
+    """Return sketch profiles whose bounding boxes lie inside any rect in ``rects``.
+
+    Prevents extruding the projected outer face boundary when sketching on a BRepFace.
+    """
+    profs = adsk.core.ObjectCollection.create()
+    for i in range(sketch.profiles.count):
+        prof = sketch.profiles.item(i)
+        bb = getattr(prof, "boundingBox", None)
+        if bb is None:
+            profs.add(prof)
+            continue
+        for u0, v0, u1, v1 in rects:
+            ru0, ru1 = (u0, u1) if u0 <= u1 else (u1, u0)
+            rv0, rv1 = (v0, v1) if v0 <= v1 else (v1, v0)
+            if (
+                bb.minPoint.x >= ru0 - tol
+                and bb.maxPoint.x <= ru1 + tol
+                and bb.minPoint.y >= rv0 - tol
+                and bb.maxPoint.y <= rv1 + tol
+            ):
+                profs.add(prof)
+                break
+    return profs
+
+
 def cut_profiles(
     comp: adsk.fusion.Component,
     profiles,
@@ -40,6 +77,28 @@ def cut_profiles(
     extrudes.add(ext_input)
 
 
+def cut_rects_on_face(
+    comp: adsk.fusion.Component,
+    face: adsk.fusion.BRepFace,
+    rects: list,
+    depth_cm: float,
+    name: str,
+) -> None:
+    if not rects:
+        return
+    sketch = comp.sketches.add(face)
+    sketch.name = name
+    lines = sketch.sketchCurves.sketchLines
+    for u0, v0, u1, v1 in rects:
+        lines.addTwoPointRectangle(
+            adsk.core.Point3D.create(u0, v0, 0.0),
+            adsk.core.Point3D.create(u1, v1, 0.0),
+        )
+    profs = collect_profiles_in_rects(sketch, rects)
+    if profs.count > 0:
+        cut_profiles(comp, profs, depth_cm)
+
+
 def cut_rect_on_face(
     comp: adsk.fusion.Component,
     face: adsk.fusion.BRepFace,
@@ -47,15 +106,7 @@ def cut_rect_on_face(
     depth_cm: float,
     name: str,
 ) -> None:
-    sketch = comp.sketches.add(face)
-    sketch.name = name
-    u0, v0, u1, v1 = rect
-    sketch.sketchCurves.sketchLines.addTwoPointRectangle(
-        adsk.core.Point3D.create(u0, v0, 0.0),
-        adsk.core.Point3D.create(u1, v1, 0.0),
-    )
-    if sketch.profiles.count > 0:
-        cut_profiles(comp, sketch.profiles.item(0), depth_cm)
+    cut_rects_on_face(comp, face, [rect], depth_cm, name)
 
 
 def cut_circles_on_plane(
@@ -70,16 +121,15 @@ def cut_circles_on_plane(
     sketch.name = name
     radius = dia_cm / 2.0
     circles = sketch.sketchCurves.sketchCircles
+    circle_rects = []
     for c3 in centers_3d:
         cp = sketch.modelToSketchSpace(c3)
         circles.addByCenterRadius(adsk.core.Point3D.create(cp.x, cp.y, 0.0), radius)
+        circle_rects.append((cp.x - radius, cp.y - radius, cp.x + radius, cp.y + radius))
 
-    if sketch.profiles.count == 0:
-        return
-    profs = adsk.core.ObjectCollection.create()
-    for i in range(sketch.profiles.count):
-        profs.add(sketch.profiles.item(i))
-    cut_profiles(comp, profs, depth_cm)
+    profs = collect_profiles_in_rects(sketch, circle_rects)
+    if profs.count > 0:
+        cut_profiles(comp, profs, depth_cm)
 
 
 def get_val(inputs: adsk.core.CommandInputs, input_id: str) -> float:

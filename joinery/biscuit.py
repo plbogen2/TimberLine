@@ -25,5 +25,4 @@ def execute_biscuit_slots(
         slot_thick=base.get_val(inputs, "holeDia"),
     )
     depth = base.get_val(inputs, "jointDepth")
-    for idx, rect in enumerate(rects):
-        base.cut_rect_on_face(comp, face, rect, depth, f"Biscuit Slot {idx + 1}")
+    base.cut_rects_on_face(comp, face, rects, depth, "Biscuit Slots")

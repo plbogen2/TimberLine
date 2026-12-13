@@ -633,6 +633,37 @@ class TestFusionCommands(unittest.TestCase):
         panel_command.PanelValidateHandler().notify(bad_v_args)
         self.assertFalse(bad_v_args.areInputsValid)
 
+    def test_collect_profiles_in_rects_and_empty_rects(self):
+        from joinery import base as joinery_base
+
+        inside_prof = types.SimpleNamespace(
+            boundingBox=types.SimpleNamespace(
+                minPoint=types.SimpleNamespace(x=1.0, y=2.0),
+                maxPoint=types.SimpleNamespace(x=3.0, y=4.0),
+            )
+        )
+        outer_prof = types.SimpleNamespace(
+            boundingBox=types.SimpleNamespace(
+                minPoint=types.SimpleNamespace(x=0.0, y=0.0),
+                maxPoint=types.SimpleNamespace(x=20.0, y=20.0),
+            )
+        )
+        fake_sketch = types.SimpleNamespace(
+            profiles=types.SimpleNamespace(
+                count=2,
+                item=lambda idx: [outer_prof, inside_prof][idx],
+            )
+        )
+        collected = joinery_base.collect_profiles_in_rects(
+            fake_sketch, [(3.0, 4.0, 1.0, 2.0)]
+        )
+        self.assertEqual(collected.count, 1)
+        self.assertIs(collected.item(0), inside_prof)
+
+        joinery_base.cut_rects_on_face(
+            self.design.rootComponent, None, [], 1.0, "NoOp"
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

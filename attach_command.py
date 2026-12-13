@@ -11,6 +11,7 @@ import attach_planner
 import fusion_ui
 import lumber_catalog
 import operation_log
+from joinery import base as joinery_base
 
 ATTACH_CMD_ID = "TimberLineAttachCmd"
 ATTACH_CMD_NAME = "Attach Board"
@@ -65,13 +66,17 @@ def _cut_profiles(
     sketch: adsk.fusion.Sketch,
     target_body: adsk.fusion.BRepBody,
     distance_cm: float,
+    rects: list = None,
     symmetric: bool = False,
 ) -> None:
-    if sketch.profiles.count == 0:
+    if rects is not None:
+        profs = joinery_base.collect_profiles_in_rects(sketch, rects)
+    else:
+        profs = adsk.core.ObjectCollection.create()
+        for i in range(sketch.profiles.count):
+            profs.add(sketch.profiles.item(i))
+    if profs.count == 0:
         return
-    profs = adsk.core.ObjectCollection.create()
-    for i in range(sketch.profiles.count):
-        profs.add(sketch.profiles.item(i))
     extrudes = comp.features.extrudeFeatures
     ext_in = extrudes.createInput(
         profs, adsk.fusion.FeatureOperations.CutFeatureOperation
@@ -257,12 +262,13 @@ def _execute_attach(inputs: adsk.core.CommandInputs, record_log: bool = True) ->
         adsk.core.Point3D.create(u0, v0, 0.0),
         adsk.core.Point3D.create(u1, v1, 0.0),
     )
-    if sk.profiles.count == 0:
+    board_profs = joinery_base.collect_profiles_in_rects(sk, [plan.cross_section_rect])
+    if board_profs.count == 0:
         ref_sketch.deleteMe()
         return
     extrudes = target_comp.features.extrudeFeatures
     ext_in = extrudes.createInput(
-        sk.profiles.item(0), adsk.fusion.FeatureOperations.NewBodyFeatureOperation
+        board_profs, adsk.fusion.FeatureOperations.NewBodyFeatureOperation
     )
     ext_in.setDistanceExtent(
         False, adsk.core.ValueInput.createByReal(plan.extrude_z_cm)
@@ -300,7 +306,11 @@ def _execute_attach(inputs: adsk.core.CommandInputs, record_log: bool = True) ->
             adsk.core.Point3D.create(u1, v1, 0.0),
         )
         _cut_profiles(
-            existing_comp, cut_sk, existing_body, -plan.existing_cut_depth_cm
+            existing_comp,
+            cut_sk,
+            existing_body,
+            -plan.existing_cut_depth_cm,
+            [plan.cross_section_rect],
         )
 
     ref_sketch.deleteMe()

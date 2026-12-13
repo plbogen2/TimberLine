@@ -79,7 +79,44 @@ def _largest_face_and_edge(body: adsk.fusion.BRepBody):
     return best_face, best_edge
 
 
+def _patch_input_casts():
+    """Allow _FakeInput to pass adsk.core.*CommandInput.cast() in real Fusion."""
+    cls_names = (
+        "SelectionCommandInput",
+        "DropDownCommandInput",
+        "ValueCommandInput",
+        "BoolValueCommandInput",
+        "IntegerSpinnerCommandInput",
+        "TextBoxCommandInput",
+    )
+    saved = {}
+    for name in cls_names:
+        cls = getattr(adsk.core, name, None)
+        if cls is not None and hasattr(cls, "cast"):
+            orig = cls.cast
+            saved[name] = orig
+            cls.cast = staticmethod(
+                lambda obj, _orig=orig: obj if isinstance(obj, _FakeInput) else _orig(obj)
+            )
+    return saved
+
+
+def _restore_input_casts(saved):
+    for name, orig in saved.items():
+        cls = getattr(adsk.core, name, None)
+        if cls is not None:
+            cls.cast = orig
+
+
 def _run_all_checks(design: adsk.fusion.Design) -> list:
+    saved_casts = _patch_input_casts()
+    try:
+        return _run_all_checks_inner(design)
+    finally:
+        _restore_input_casts(saved_casts)
+
+
+def _run_all_checks_inner(design: adsk.fusion.Design) -> list:
     results = []
     root = design.rootComponent
     operation_log.SESSION_LOG.clear()
@@ -119,7 +156,6 @@ def _run_all_checks(design: adsk.fusion.Design) -> list:
     results.append({"test": "create_sheet_plywood", "passed": True, "dims_in": ds})
 
     # 2. Attach Board (all 5 joint types + angled miter)
-    face, edge = _largest_face_and_edge(stud)
     for jt, angle_deg in [
         ("Butt (Flush)", 90.0),
         ("Half-Lap", 90.0),
@@ -128,6 +164,19 @@ def _run_all_checks(design: adsk.fusion.Design) -> list:
         ("Miter", 90.0),
         ("Miter", 120.0),
     ]:
+        TimberLine._build_stock({
+            "is_sheet": False,
+            "lumber": lumber_catalog.LUMBER_BY_NOMINAL["2x4"],
+            "length_cm": lumber_catalog.inches_to_cm(36.0),
+            "orientation": "Along X (+X)",
+            "anchor": "Corner at Origin",
+            "on_edge": True,
+            "ease_edges": False,
+            "new_component": False,
+            "plane_entity": None,
+        })
+        attach_base = root.bRepBodies.item(root.bRepBodies.count - 1)
+        face, edge = _largest_face_and_edge(attach_base)
         before_cnt = root.bRepBodies.count
         attach_inputs = _FakeInputs({
             "attachFace": _FakeInput(entities=[face]),
@@ -218,12 +267,26 @@ def _run_all_checks(design: adsk.fusion.Design) -> list:
         target_b = root.bRepBodies.item(root.bRepBodies.count - 1)
         j_face, j_edge = _largest_face_and_edge(target_b)
         v0 = target_b.volume
+        ref_ent = []
+        if jt == "Housing / Dado (2-Board)":
+            TimberLine._build_stock({
+                "is_sheet": False,
+                "lumber": lumber_catalog.LUMBER_BY_NOMINAL["2x4"],
+                "length_cm": lumber_catalog.inches_to_cm(24.0),
+                "orientation": "Along Y (+Y)",
+                "anchor": "Corner at Origin",
+                "on_edge": True,
+                "ease_edges": False,
+                "new_component": False,
+                "plane_entity": None,
+            })
+            ref_ent = [root.bRepBodies.item(root.bRepBodies.count - 1)]
         j_inputs = _FakeInputs({
             "jointType": _FakeInput(selected_name=jt),
             "jointFace": _FakeInput(entities=[j_face]),
             "jointEdge": _FakeInput(entities=[j_edge]),
             "targetBoard": _FakeInput(entities=[target_b]),
-            "refBoard": _FakeInput(entities=[rail_y] if jt == "Housing / Dado (2-Board)" else []),
+            "refBoard": _FakeInput(entities=ref_ent),
             "jointOffset": _FakeInput(value=lumber_catalog.inches_to_cm(3.0)),
             "jointWidth": _FakeInput(value=lumber_catalog.inches_to_cm(0.5)),
             "jointDepth": _FakeInput(value=lumber_catalog.inches_to_cm(0.25)),
@@ -237,6 +300,11 @@ def _run_all_checks(design: adsk.fusion.Design) -> list:
         })
         joinery_command._execute_joinery(j_inputs)
         assert target_b.volume < v0 and target_b.volume > 0, f"{jt} did not cut body"
+        if jt != "Tenon":
+            full_face_cut = 8.89 * 60.96 * lumber_catalog.inches_to_cm(0.25)
+            assert (v0 - target_b.volume) < 0.9 * full_face_cut, (
+                f"{jt} cut entire face ({v0 - target_b.volume:.2f} cm3)"
+            )
         verified_joints.append(jt)
     results.append({"test": "add_joinery_all_20_joints", "passed": True, "joints": verified_joints})
 

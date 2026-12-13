@@ -33,5 +33,6 @@ def execute_birdsmouth(
     for i in range(3):
         lines.addByTwoPoints(pts[i], pts[(i + 1) % 3])
 
-    if sketch.profiles.count > 0:
-        base.cut_profiles(comp, sketch.profiles.item(0), base.get_val(inputs, "jointDepth"))
+    profs = base.collect_profiles_in_rects(sketch, [base.poly_bbox(tri)])
+    if profs.count > 0:
+        base.cut_profiles(comp, profs, base.get_val(inputs, "jointDepth"))

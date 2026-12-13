@@ -30,9 +30,7 @@ def execute_dovetail(
         for i in range(len(pts)):
             lines.addByTwoPoints(pts[i], pts[(i + 1) % len(pts)])
 
-    if sketch.profiles.count == 0:
+    profs = base.collect_profiles_in_rects(sketch, [base.poly_bbox(p) for p in polys])
+    if profs.count == 0:
         return
-    profs = adsk.core.ObjectCollection.create()
-    for i in range(sketch.profiles.count):
-        profs.add(sketch.profiles.item(i))
     base.cut_profiles(comp, profs, depth)

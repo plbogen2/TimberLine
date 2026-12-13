@@ -20,8 +20,7 @@ def execute_tongue(
     tongue_thick = base.get_val(inputs, "jointWidth")
     tongue_len = base.get_val(inputs, "jointDepth")
     r_left, r_right = joinery_tools.compute_tongue_shoulder_rects(bounds, tongue_thick)
-    base.cut_rect_on_face(comp, face, r_left, tongue_len, "Tongue Shoulder L")
-    base.cut_rect_on_face(comp, face, r_right, tongue_len, "Tongue Shoulder R")
+    base.cut_rects_on_face(comp, face, [r_left, r_right], tongue_len, "Tongue Shoulders")
 
 
 def execute_groove(

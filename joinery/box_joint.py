@@ -21,5 +21,4 @@ def execute_box_joint(
     count = base.get_int(inputs, "holeCount")
     depth = base.get_val(inputs, "jointDepth")
     rects = joinery_tools.compute_finger_cut_rects(bounds, count, cut_even=cut_even)
-    for idx, rect in enumerate(rects):
-        base.cut_rect_on_face(comp, face, rect, depth, f"Box Finger {idx + 1}")
+    base.cut_rects_on_face(comp, face, rects, depth, "Box Joint")
