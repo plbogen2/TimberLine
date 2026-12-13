@@ -7,6 +7,13 @@ CORNER_CONVERT_TYPES = (
     "Half-Lap",
     "Miter (45°)",
     "Bridle (A=Slot, B=Tenon)",
+    "Bridle (A=Tenon, B=Slot)",
+    "Mortise & Tenon (A=Mortise, B=Tenon)",
+    "Mortise & Tenon (A=Tenon, B=Mortise)",
+    "Rabbet (A=Rabbet, B=Full)",
+    "Rabbet (B=Rabbet, A=Full)",
+    "Box Joint (3-Finger)",
+    "Box Joint (5-Finger)",
     "Butt (Trim A to B)",
     "Butt (Trim B to A)",
 )
@@ -146,16 +153,94 @@ def compute_corner_cuts(
             extend_b_box=ext_b,
         )
 
-    if joint_type == "Bridle (A=Slot, B=Tenon)":
+    if joint_type in ("Bridle (A=Slot, B=Tenon)", "Bridle (A=Tenon, B=Slot)"):
         t1 = lo + span / 3.0
         t2 = lo + 2.0 * span / 3.0
+        slot_boxes = (_replace_axis(overlap, axis, t1, t2),)
+        tenon_boxes = (
+            _replace_axis(overlap, axis, lo, t1),
+            _replace_axis(overlap, axis, t2, hi),
+        )
+        a_b = slot_boxes if joint_type == "Bridle (A=Slot, B=Tenon)" else tenon_boxes
+        b_b = tenon_boxes if joint_type == "Bridle (A=Slot, B=Tenon)" else slot_boxes
         return CornerCutPlan(
             joint_type=joint_type,
-            a_boxes=(_replace_axis(overlap, axis, t1, t2),),
-            b_boxes=(
-                _replace_axis(overlap, axis, lo, t1),
-                _replace_axis(overlap, axis, t2, hi),
-            ),
+            a_boxes=a_b,
+            b_boxes=b_b,
+            extend_a_box=ext_a,
+            extend_b_box=ext_b,
+        )
+
+    if joint_type in (
+        "Mortise & Tenon (A=Mortise, B=Tenon)",
+        "Mortise & Tenon (A=Tenon, B=Mortise)",
+    ):
+        t1 = lo + span / 3.0
+        t2 = lo + 2.0 * span / 3.0
+        other = [i for i in (0, 1, 2) if i != axis]
+        w_ax = max(other, key=lambda i: overlap[i + 3] - overlap[i])
+        w_lo, w_hi = overlap[w_ax], overlap[w_ax + 3]
+        w_q1 = w_lo + 0.25 * (w_hi - w_lo)
+        w_q3 = w_lo + 0.75 * (w_hi - w_lo)
+        mortise_box = _replace_axis(_replace_axis(overlap, axis, t1, t2), w_ax, w_q1, w_q3)
+        mid_strip = _replace_axis(overlap, axis, t1, t2)
+        tenon_cuts = (
+            _replace_axis(overlap, axis, lo, t1),
+            _replace_axis(overlap, axis, t2, hi),
+            _replace_axis(mid_strip, w_ax, w_lo, w_q1),
+            _replace_axis(mid_strip, w_ax, w_q3, w_hi),
+        )
+        a_is_mortise = joint_type == "Mortise & Tenon (A=Mortise, B=Tenon)"
+        return CornerCutPlan(
+            joint_type=joint_type,
+            a_boxes=(mortise_box,) if a_is_mortise else tenon_cuts,
+            b_boxes=tenon_cuts if a_is_mortise else (mortise_box,),
+            extend_a_box=ext_a,
+            extend_b_box=ext_b,
+        )
+
+    if joint_type in ("Rabbet (A=Rabbet, B=Full)", "Rabbet (B=Rabbet, A=Full)"):
+        a_is_rabbet = joint_type == "Rabbet (A=Rabbet, B=Full)"
+        full_box = box_b if a_is_rabbet else box_a
+        rab_ax = max(
+            range(3),
+            key=lambda i: (full_box[i + 3] - full_box[i]) - (overlap[i + 3] - overlap[i]),
+        )
+        r_lo, r_hi = overlap[rab_ax], overlap[rab_ax + 3]
+        r_mid = 0.5 * (r_lo + r_hi)
+        full_center = 0.5 * (full_box[rab_ax] + full_box[rab_ax + 3])
+        ov_center = 0.5 * (r_lo + r_hi)
+        if full_center <= ov_center:
+            inner_box = _replace_axis(overlap, rab_ax, r_lo, r_mid)
+            outer_box = _replace_axis(overlap, rab_ax, r_mid, r_hi)
+        else:
+            inner_box = _replace_axis(overlap, rab_ax, r_mid, r_hi)
+            outer_box = _replace_axis(overlap, rab_ax, r_lo, r_mid)
+        return CornerCutPlan(
+            joint_type=joint_type,
+            a_boxes=(inner_box,) if a_is_rabbet else (outer_box,),
+            b_boxes=(outer_box,) if a_is_rabbet else (inner_box,),
+            extend_a_box=ext_a,
+            extend_b_box=ext_b,
+        )
+
+    if joint_type in ("Box Joint (3-Finger)", "Box Joint (5-Finger)"):
+        n_fingers = 3 if joint_type == "Box Joint (3-Finger)" else 5
+        f_ax = max(range(3), key=lambda i: overlap[i + 3] - overlap[i])
+        f_lo, f_hi = overlap[f_ax], overlap[f_ax + 3]
+        step = (f_hi - f_lo) / n_fingers
+        a_cuts = []
+        b_cuts = []
+        for idx in range(n_fingers):
+            sl = _replace_axis(overlap, f_ax, f_lo + idx * step, f_lo + (idx + 1) * step)
+            if idx % 2 == 0:
+                a_cuts.append(sl)
+            else:
+                b_cuts.append(sl)
+        return CornerCutPlan(
+            joint_type=joint_type,
+            a_boxes=tuple(a_cuts),
+            b_boxes=tuple(b_cuts),
             extend_a_box=ext_a,
             extend_b_box=ext_b,
         )

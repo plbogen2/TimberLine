@@ -72,6 +72,27 @@ class TestCornerPlanner(unittest.TestCase):
                 self.box_a, (500.0, 0.0, 0.0, 510.0, 3.81, 8.89), "Half-Lap"
             )
 
+    def test_new_corner_types(self):
+        for jt in (
+            "Bridle (A=Tenon, B=Slot)",
+            "Mortise & Tenon (A=Mortise, B=Tenon)",
+            "Mortise & Tenon (A=Tenon, B=Mortise)",
+            "Rabbet (A=Rabbet, B=Full)",
+            "Rabbet (B=Rabbet, A=Full)",
+            "Box Joint (3-Finger)",
+            "Box Joint (5-Finger)",
+        ):
+            plan = corner_planner.compute_corner_cuts(self.box_a, self.box_b, jt)
+            self.assertTrue(len(plan.a_boxes) >= 1 and len(plan.b_boxes) >= 1)
+
+        # Rabbet when full board is on the negative side of the overlap
+        neg_b = (0.0, -240.0, 0.0, 3.81, 3.81, 8.89)
+        plan_neg = corner_planner.compute_corner_cuts(
+            self.box_a, neg_b, "Rabbet (A=Rabbet, B=Full)"
+        )
+        self.assertEqual(len(plan_neg.a_boxes), 1)
+        self.assertEqual(len(plan_neg.b_boxes), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

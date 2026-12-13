@@ -2,6 +2,10 @@
 
 All notable changes to **TimberLine** are documented in this file.
 
+## [1.10.0] - 2026-12-13
+### Added
+- **Expanded Convert Corner Joinery:** Added **Bridle (A=Tenon, B=Slot)**, **Mortise & Tenon** (both directions), **Rabbet** (both directions), and **Box Joint (3-Finger & 5-Finger)** to **Convert Corner** (`corner_planner.py`, `corner_command.py`).
+
 ## [1.9.10] - 2026-12-13
 ### Fixed
 - **Sliding Dovetail Positive (Male) Mode:** Instead of extruding material onto the board, `Dovetail (Positive / Cut Sides)` now cuts both shoulders down to `-depth` (narrower `Neck Width` at the root, wider `Neck Width + 2*flare` at the face), carving the male sliding dovetail out of the board itself.

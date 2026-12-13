@@ -14,7 +14,7 @@ CORNER_CMD_ID = "TimberLineCornerCmd"
 CORNER_CMD_NAME = "Convert Corner"
 CORNER_CMD_DESC = (
     "Convert an existing corner between two boards into a Half-Lap, 45° Miter, "
-    "Bridle, or trimmed Butt joint."
+    "Bridle, Mortise & Tenon, Rabbet, Box Joint, or trimmed Butt joint."
 )
 
 

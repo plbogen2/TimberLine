@@ -552,7 +552,10 @@ class TestFusionCommands(unittest.TestCase):
         for jt in corner_planner.CORNER_CONVERT_TYPES:
             inputs.itemById("cornerJointType").select(jt)
             cmd.execute.handlers[0].notify(types.SimpleNamespace(command=cmd))
-        self.assertEqual(len(operation_log.SESSION_LOG.entries()), 5)
+        self.assertEqual(
+            len(operation_log.SESSION_LOG.entries()),
+            len(corner_planner.CORNER_CONVERT_TYPES),
+        )
 
         # Touching boards (non-overlapping Butt) trigger extend_a_box / extend_b_box join
         b_touch = make_fake_body("TouchB", 3.81, 121.92, 8.89, parent=self.design.rootComponent)
