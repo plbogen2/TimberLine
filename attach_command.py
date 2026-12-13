@@ -306,7 +306,7 @@ class AttachPreviewHandler(adsk.core.CommandEventHandler):
             _execute_attach(args.command.commandInputs, record_log=False)
             args.isValidResult = True
         except Exception:
-            pass
+            fusion_ui.log_exception("AttachPreviewHandler")
 
 
 class AttachInputChangedHandler(adsk.core.InputChangedEventHandler):

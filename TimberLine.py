@@ -269,85 +269,81 @@ class LumberPreviewHandler(adsk.core.CommandEventHandler):
             fusion_ui.log_exception("LumberPreviewHandler")
 
 
+def _on_stock_type_changed(changed, inputs) -> None:
+    is_sheet = adsk.core.DropDownCommandInput.cast(changed).selectedItem.name == "Sheet Stock"
+    for pid, vis in (
+        ("lumberSize", not is_sheet),
+        ("lumberEase", not is_sheet),
+        ("sheetType", is_sheet),
+        ("sheetPreset", is_sheet),
+        ("sheetWidth", is_sheet),
+        ("sheetLimitNote", is_sheet),
+    ):
+        inputs.itemById(pid).isVisible = vis
+    rotate_chk = adsk.core.BoolValueCommandInput.cast(inputs.itemById("lumberRotate"))
+    rotate_chk.name = "Rotate 90° (Swap W/L)" if is_sheet else "On Edge (Rotate 90°)"
+    if is_sheet:
+        _update_sheet_note(inputs)
+
+
+def _on_sheet_type_changed(changed, inputs) -> None:
+    sheet = lumber_catalog.SHEET_BY_LABEL[
+        adsk.core.DropDownCommandInput.cast(changed).selectedItem.name
+    ]
+    _populate_sheet_presets(
+        adsk.core.DropDownCommandInput.cast(inputs.itemById("sheetPreset")), sheet
+    )
+    if sheet.presets:
+        _, w_expr, l_expr = sheet.presets[0]
+        adsk.core.ValueCommandInput.cast(inputs.itemById("sheetWidth")).expression = w_expr
+        adsk.core.ValueCommandInput.cast(inputs.itemById("lumberLength")).expression = l_expr
+    _update_sheet_note(inputs)
+
+
+def _on_sheet_preset_changed(changed, inputs) -> None:
+    sheet_dd = adsk.core.DropDownCommandInput.cast(inputs.itemById("sheetType"))
+    sheet = lumber_catalog.SHEET_BY_LABEL[sheet_dd.selectedItem.name]
+    selected_name = adsk.core.DropDownCommandInput.cast(changed).selectedItem.name
+    for label, w_expr, l_expr in sheet.presets:
+        if label == selected_name:
+            adsk.core.ValueCommandInput.cast(inputs.itemById("sheetWidth")).expression = w_expr
+            adsk.core.ValueCommandInput.cast(inputs.itemById("lumberLength")).expression = l_expr
+            break
+    _update_sheet_note(inputs)
+
+
+def _on_sheet_dim_changed(_changed, inputs) -> None:
+    stock_dd = adsk.core.DropDownCommandInput.cast(inputs.itemById("stockType"))
+    if stock_dd and stock_dd.selectedItem.name == "Sheet Stock":
+        _update_sheet_note(inputs)
+
+
+def _on_plane_changed(changed, inputs) -> None:
+    plane_sel = adsk.core.SelectionCommandInput.cast(changed)
+    orient_dd = adsk.core.DropDownCommandInput.cast(inputs.itemById("lumberOrient"))
+    if orient_dd:
+        orient_dd.isEnabled = plane_sel.selectionCount == 0
+
+
+_LUMBER_CHANGE_HANDLERS = {
+    "stockType": _on_stock_type_changed,
+    "sheetType": _on_sheet_type_changed,
+    "sheetPreset": _on_sheet_preset_changed,
+    "sheetWidth": _on_sheet_dim_changed,
+    "lumberLength": _on_sheet_dim_changed,
+    "lumberPlane": _on_plane_changed,
+}
+
+
 class LumberInputChangedHandler(adsk.core.InputChangedEventHandler):
     def __init__(self):
         super().__init__()
 
     def notify(self, args: adsk.core.InputChangedEventArgs):
         try:
-            changed = args.input
-            inputs = args.inputs
-
-            if changed.id == "stockType":
-                stock_dd = adsk.core.DropDownCommandInput.cast(changed)
-                is_sheet = stock_dd.selectedItem.name == "Sheet Stock"
-                inputs.itemById("lumberSize").isVisible = not is_sheet
-                inputs.itemById("lumberEase").isVisible = not is_sheet
-                inputs.itemById("sheetType").isVisible = is_sheet
-                inputs.itemById("sheetPreset").isVisible = is_sheet
-                inputs.itemById("sheetWidth").isVisible = is_sheet
-                inputs.itemById("sheetLimitNote").isVisible = is_sheet
-
-                rotate_chk = adsk.core.BoolValueCommandInput.cast(
-                    inputs.itemById("lumberRotate")
-                )
-                rotate_chk.name = (
-                    "Rotate 90° (Swap W/L)" if is_sheet else "On Edge (Rotate 90°)"
-                )
-                if is_sheet:
-                    _update_sheet_note(inputs)
-
-            elif changed.id == "sheetType":
-                sheet_dd = adsk.core.DropDownCommandInput.cast(changed)
-                preset_dd = adsk.core.DropDownCommandInput.cast(
-                    inputs.itemById("sheetPreset")
-                )
-                width_val = adsk.core.ValueCommandInput.cast(
-                    inputs.itemById("sheetWidth")
-                )
-                length_val = adsk.core.ValueCommandInput.cast(
-                    inputs.itemById("lumberLength")
-                )
-                sheet = lumber_catalog.SHEET_BY_LABEL[sheet_dd.selectedItem.name]
-                _populate_sheet_presets(preset_dd, sheet)
-                if sheet.presets:
-                    _, w_expr, l_expr = sheet.presets[0]
-                    width_val.expression = w_expr
-                    length_val.expression = l_expr
-                _update_sheet_note(inputs)
-
-            elif changed.id == "sheetPreset":
-                preset_dd = adsk.core.DropDownCommandInput.cast(changed)
-                sheet_dd = adsk.core.DropDownCommandInput.cast(
-                    inputs.itemById("sheetType")
-                )
-                sheet = lumber_catalog.SHEET_BY_LABEL[sheet_dd.selectedItem.name]
-                selected_name = preset_dd.selectedItem.name
-                for label, w_expr, l_expr in sheet.presets:
-                    if label == selected_name:
-                        adsk.core.ValueCommandInput.cast(
-                            inputs.itemById("sheetWidth")
-                        ).expression = w_expr
-                        adsk.core.ValueCommandInput.cast(
-                            inputs.itemById("lumberLength")
-                        ).expression = l_expr
-                        break
-                _update_sheet_note(inputs)
-
-            elif changed.id in ("sheetWidth", "lumberLength"):
-                stock_dd = adsk.core.DropDownCommandInput.cast(
-                    inputs.itemById("stockType")
-                )
-                if stock_dd and stock_dd.selectedItem.name == "Sheet Stock":
-                    _update_sheet_note(inputs)
-
-            elif changed.id == "lumberPlane":
-                plane_sel = adsk.core.SelectionCommandInput.cast(changed)
-                orient_dd = adsk.core.DropDownCommandInput.cast(
-                    inputs.itemById("lumberOrient")
-                )
-                if orient_dd:
-                    orient_dd.isEnabled = plane_sel.selectionCount == 0
+            handler = _LUMBER_CHANGE_HANDLERS.get(args.input.id)
+            if handler is not None:
+                handler(args.input, args.inputs)
         except Exception:
             fusion_ui.log_exception("LumberInputChangedHandler")
 
@@ -400,128 +396,62 @@ class LumberCommandCreatedHandler(adsk.core.CommandCreatedEventHandler):
             cmd = args.command
             inputs = cmd.commandInputs
 
-            # 0. Stock Type Selector
-            stock_dd = inputs.addDropDownCommandInput(
-                "stockType",
-                "Stock Type",
-                adsk.core.DropDownStyles.TextListDropDownStyle,
+            fusion_ui.add_dropdown(
+                inputs, "stockType", "Stock Type", ("Dimensional Lumber", "Sheet Stock")
             )
-            stock_dd.listItems.add("Dimensional Lumber", True, "")
-            stock_dd.listItems.add("Sheet Stock", False, "")
-
-            # 1a. Nominal Lumber Size Dropdown
-            size_dd = inputs.addDropDownCommandInput(
-                "lumberSize",
-                "Lumber Size",
-                adsk.core.DropDownStyles.TextListDropDownStyle,
+            fusion_ui.add_dropdown(
+                inputs, "lumberSize", "Lumber Size", [item.label for item in lumber_catalog.LUMBER_SIZES]
             )
-            for idx, item in enumerate(lumber_catalog.LUMBER_SIZES):
-                size_dd.listItems.add(item.label, idx == 0, "")
-
-            # 1b. Sheet Stock Thickness Dropdown (hidden initially)
-            sheet_dd = inputs.addDropDownCommandInput(
+            fusion_ui.add_dropdown(
+                inputs,
                 "sheetType",
                 "Thickness",
-                adsk.core.DropDownStyles.TextListDropDownStyle,
+                [item.label for item in lumber_catalog.SHEET_THICKNESSES],
+                visible=False,
             )
-            for idx, item in enumerate(lumber_catalog.SHEET_THICKNESSES):
-                sheet_dd.listItems.add(item.label, idx == 0, "")
-            sheet_dd.isVisible = False
-
-            # 1c. Sheet Stock Size Preset Dropdown (hidden initially)
-            preset_dd = inputs.addDropDownCommandInput(
-                "sheetPreset",
-                "Sheet Size",
-                adsk.core.DropDownStyles.TextListDropDownStyle,
+            preset_dd = fusion_ui.add_dropdown(
+                inputs, "sheetPreset", "Sheet Size", (), visible=False
             )
             _populate_sheet_presets(preset_dd, lumber_catalog.SHEET_THICKNESSES[0])
-            preset_dd.isVisible = False
 
-            # 1d. Sheet Width Input & Max-Size Note (hidden initially)
-            width_val = inputs.addValueInput(
-                "sheetWidth",
-                "Width",
-                "in",
-                adsk.core.ValueInput.createByString("48 in"),
-            )
-            width_val.isVisible = False
-
-            note_box = inputs.addTextBoxCommandInput(
+            inputs.addValueInput(
+                "sheetWidth", "Width", "in", adsk.core.ValueInput.createByString("48 in")
+            ).isVisible = False
+            inputs.addTextBoxCommandInput(
                 "sheetLimitNote",
                 "Sheet Limit",
                 lumber_catalog.SHEET_THICKNESSES[0].max_size_label,
                 1,
                 True,
-            )
-            note_box.isVisible = False
-
-            # 2. Length Input (supports expressions like '8 ft', '96 in', '2400 mm')
+            ).isVisible = False
             inputs.addValueInput(
-                "lumberLength",
-                "Length",
-                "in",
-                adsk.core.ValueInput.createByString("96 in"),
+                "lumberLength", "Length", "in", adsk.core.ValueInput.createByString("96 in")
             )
-
-            # 3. Orientation Dropdown (used when no custom plane/face is selected)
-            orient_dd = inputs.addDropDownCommandInput(
-                "lumberOrient",
-                "Orientation",
-                adsk.core.DropDownStyles.TextListDropDownStyle,
+            fusion_ui.add_dropdown(
+                inputs, "lumberOrient", "Orientation", ("Vertical (+Z)", "Along X (+X)", "Along Y (+Y)")
             )
-            orient_dd.listItems.add("Vertical (+Z)", True, "")
-            orient_dd.listItems.add("Along X (+X)", False, "")
-            orient_dd.listItems.add("Along Y (+Y)", False, "")
-
-            # 4. Anchor / Alignment
-            anchor_dd = inputs.addDropDownCommandInput(
-                "lumberAnchor",
-                "Anchor",
-                adsk.core.DropDownStyles.TextListDropDownStyle,
+            fusion_ui.add_dropdown(
+                inputs, "lumberAnchor", "Anchor", ("Corner at Origin", "Centered")
             )
-            anchor_dd.listItems.add("Corner at Origin", True, "")
-            anchor_dd.listItems.add("Centered", False, "")
-
-            # 5. Rotate 90 degrees (flat vs on-edge / swap W & L)
-            inputs.addBoolValueInput(
-                "lumberRotate", "On Edge (Rotate 90°)", True, "", False
-            )
-
-            # 6. Optional Start Plane / Face
-            plane_sel = inputs.addSelectionInput(
+            inputs.addBoolValueInput("lumberRotate", "On Edge (Rotate 90°)", True, "", False)
+            fusion_ui.add_selection(
+                inputs,
                 "lumberPlane",
                 "Start Plane / Face",
                 "Optional: select a planar face or construction plane",
+                ("PlanarFaces", "ConstructionPlanes"),
             )
-            plane_sel.addSelectionFilter("PlanarFaces")
-            plane_sel.addSelectionFilter("ConstructionPlanes")
-            plane_sel.setSelectionLimits(0, 1)
+            inputs.addBoolValueInput("lumberEase", 'Ease Edges (1/8" Radius)', True, "", False)
+            inputs.addBoolValueInput("lumberNewComp", "Create New Component", True, "", False)
 
-            # 7. Ease Edges (1/8" radius, lumber only)
-            inputs.addBoolValueInput(
-                "lumberEase", 'Ease Edges (1/8" Radius)', True, "", False
+            fusion_ui.wire_handlers(
+                cmd,
+                _handlers,
+                execute=LumberExecuteHandler(),
+                executePreview=LumberPreviewHandler(),
+                inputChanged=LumberInputChangedHandler(),
+                validateInputs=LumberValidateHandler(),
             )
-
-            # 8. Create New Component (off by default: each board is a named body)
-            inputs.addBoolValueInput(
-                "lumberNewComp", "Create New Component", True, "", False
-            )
-
-            on_execute = LumberExecuteHandler()
-            cmd.execute.add(on_execute)
-            _handlers.append(on_execute)
-
-            on_preview = LumberPreviewHandler()
-            cmd.executePreview.add(on_preview)
-            _handlers.append(on_preview)
-
-            on_input_changed = LumberInputChangedHandler()
-            cmd.inputChanged.add(on_input_changed)
-            _handlers.append(on_input_changed)
-
-            on_validate = LumberValidateHandler()
-            cmd.validateInputs.add(on_validate)
-            _handlers.append(on_validate)
 
         except Exception:
             ui = adsk.core.Application.get().userInterface

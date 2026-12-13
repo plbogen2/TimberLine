@@ -2,6 +2,10 @@
 
 All notable changes to **TimberLine** are documented in this file.
 
+## [1.10.4] - 2026-12-13
+### Refactored
+- **Final Zero-Debt Pass:** Replaced the last silent `except Exception: pass` in `attach_command.py`, flattened `LumberInputChangedHandler` into a `_LUMBER_CHANGE_HANDLERS` dispatch table and adopted `fusion_ui` factory helpers in `TimberLine.py`, and split `execute_sliding_dovetail` into `_resolve_dovetail_axis` and `_draw_dovetail_profiles`.
+
 ## [1.10.3] - 2026-12-13
 ### Refactored
 - **Design Pattern Refactors:** Added `_ATTACH_PLANNERS` strategy table in `attach_planner.py`, shared `add_dropdown` / `add_selection` / `wire_handlers` factory helpers in `fusion_ui.py` across command dialogs, and split `_execute_attach` in `attach_command.py` into `_read_attach_inputs`, `_resolve_target_component`, `_build_attached_body`, and `_apply_attach_cuts`.
