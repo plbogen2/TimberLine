@@ -2,6 +2,10 @@
 
 All notable changes to **TimberLine** are documented in this file.
 
+## [1.9.10] - 2026-12-13
+### Fixed
+- **Sliding Dovetail Positive (Male) Mode:** Instead of extruding material onto the board, `Dovetail (Positive / Cut Sides)` now cuts both shoulders down to `-depth` (narrower `Neck Width` at the root, wider `Neck Width + 2*flare` at the face), carving the male sliding dovetail out of the board itself.
+
 ## [1.9.9] - 2026-12-13
 ### Improved
 - **Sliding Dovetail Redesign:** `Sliding Dovetail` now only requires selecting a **Target Face** and lets you choose **Direction** (`Along Face (Long)` / `Across Face (Short)`), **Profile Type** (`Slot (Negative / Cut)` / `Dovetail (Positive / Add)`), **Offset from Center** (default `0 in`), **Neck Width**, **Depth / Height**, and **Dovetail Angle** (`deg`).

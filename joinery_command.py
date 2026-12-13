@@ -678,7 +678,7 @@ class JoineryCommandCreatedHandler(adsk.core.CommandCreatedEventHandler):
                 "dovetailPolarity", "Profile Type", adsk.core.DropDownStyles.TextListDropDownStyle
             )
             dt_pol.listItems.add("Slot (Negative / Cut)", True, "")
-            dt_pol.listItems.add("Dovetail (Positive / Add)", False, "")
+            dt_pol.listItems.add("Dovetail (Positive / Cut Sides)", False, "")
             dt_pol.isVisible = False
 
             inputs.addValueInput(

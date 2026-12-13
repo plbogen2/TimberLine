@@ -796,7 +796,7 @@ class TestFusionCommands(unittest.TestCase):
         inputs.itemById("jointType").select("Sliding Dovetail")
         chg.notify(types.SimpleNamespace(inputs=inputs, input=inputs.itemById("jointType")))
         inputs.itemById("dovetailDir").select("Across Face (Short)")
-        inputs.itemById("dovetailPolarity").select("Dovetail (Positive / Add)")
+        inputs.itemById("dovetailPolarity").select("Dovetail (Positive / Cut Sides)")
         inputs.itemById("dovetailAngle").value = 0.244346  # ~14 deg
         joinery_command._execute_joinery(inputs)
 
