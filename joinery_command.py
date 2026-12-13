@@ -44,8 +44,21 @@ JOINT_TYPES = [
 ]
 
 _EDGE_REQUIRED_JOINTS = set(joinery.EDGE_JOINTS.keys())
-_BOARD_REF_JOINTS = {"Rabbet", "Dado / Groove", "Half-Lap"}
+_BOARD_REF_JOINTS = {
+    "Rabbet",
+    "Dado / Groove",
+    "Half-Lap",
+    "Mortise",
+    "Bridle (Open Mortise)",
+}
 _TWO_BOARD_JOINTS = set(joinery.TWO_BOARD_JOINTS.keys())
+
+_BISCUIT_PRESETS: Dict[str, Tuple[str, str, str]] = {
+    '#20 (2-1/4" x 5/32" x 1/2")': ("2.25 in", "0.157 in", "0.472 in"),
+    '#10 (2-1/8" x 5/32" x 3/8")': ("2.125 in", "0.157 in", "0.394 in"),
+    '#0 (1-7/8" x 5/32" x 5/16")': ("1.875 in", "0.157 in", "0.315 in"),
+    "Custom": ("", "", ""),
+}
 
 _ALL_PARAM_INPUT_IDS = (
     "jointWidth",
@@ -113,19 +126,19 @@ _JOINT_UI_CONFIG: Dict[str, List[Tuple[str, str, str]]] = {
         ("jointDepth", "Groove Depth", "0.375 in"),
     ],
     "Box Joint (Even Slots)": [
-        ("holeCount", "", ""),
+        ("holeCount", "Finger Count", ""),
         ("jointDepth", "Finger Depth", "0.75 in"),
     ],
     "Box Joint (Odd Slots)": [
-        ("holeCount", "", ""),
+        ("holeCount", "Finger Count", ""),
         ("jointDepth", "Finger Depth", "0.75 in"),
     ],
     "Dovetail (Tails)": [
-        ("holeCount", "", ""),
+        ("holeCount", "Tail Count", ""),
         ("jointDepth", "Board Thickness", "0.75 in"),
     ],
     "Dovetail (Pins)": [
-        ("holeCount", "", ""),
+        ("holeCount", "Pin Count", ""),
         ("jointDepth", "Board Thickness", "0.75 in"),
     ],
     "Bowtie / Butterfly Key": [
@@ -134,25 +147,25 @@ _JOINT_UI_CONFIG: Dict[str, List[Tuple[str, str, str]]] = {
         ("jointDepth", "Pocket Depth", "0.375 in"),
     ],
     "Biscuit Slot": [
-        ("holeCount", "", ""),
-        ("holeInset", "", ""),
+        ("holeCount", "Slot Count", ""),
+        ("holeInset", "End Inset", ""),
         ("jointWidth", "Slot Length", "2.25 in"),
         ("holeDia", "Slot Thickness", "0.157 in"),
         ("jointDepth", "Slot Depth", "0.472 in"),
     ],
     "Pocket Holes (15°)": [
-        ("holeCount", "", ""),
+        ("holeCount", "Hole Count", ""),
         ("jointOffset", "Setback from Edge", "1.25 in"),
-        ("holeInset", "", ""),
+        ("holeInset", "End Inset", ""),
         ("holeDia", "Pocket Dia", "0.375 in"),
-        ("pilotDia", "", ""),
+        ("pilotDia", "Pilot Dia", ""),
         ("jointDepth", "Pocket Depth", "1.0 in"),
     ],
     "Dowel Holes": [
-        ("holeCount", "", ""),
+        ("holeCount", "Hole Count", ""),
         ("holeDia", "Dowel Dia", "0.375 in"),
         ("jointDepth", "Hole Depth", "0.75 in"),
-        ("holeInset", "", ""),
+        ("holeInset", "End Inset", ""),
     ],
 }
 
@@ -174,6 +187,11 @@ def _project_body_bounds_2d(
 def _hint_for_joint(jt: str) -> str:
     if jt in _TWO_BOARD_JOINTS:
         return "1) Target Board (to cut)\n2) Reference Board (overlapping board)"
+    if jt in ("Mortise", "Bridle (Open Mortise)"):
+        return (
+            "1) Target Face to cut\n"
+            "2) Optional: Reference Board to auto-size pocket width & length"
+        )
     if jt in _BOARD_REF_JOINTS:
         return (
             "1) Target Face to cut\n"
@@ -336,6 +354,31 @@ def _apply_board_reference(inputs: adsk.core.CommandInputs) -> None:
             )
         sketch.deleteMe()
 
+    if jt in ("Mortise", "Bridle (Open Mortise)"):
+        basis = _face_plane_basis(face)
+        if basis is not None:
+            bb = ref_body.boundingBox
+            r_us, r_vs = [], []
+            for x in (bb.minPoint.x, bb.maxPoint.x):
+                for y in (bb.minPoint.y, bb.maxPoint.y):
+                    for z in (bb.minPoint.z, bb.maxPoint.z):
+                        u, v, _ = _project_pt_on_basis(adsk.core.Point3D.create(x, y, z), basis)
+                        r_us.append(u)
+                        r_vs.append(v)
+            u_span = max(0.0, max(r_us) - min(r_us))
+            v_span = max(0.0, max(r_vs) - min(r_vs))
+            thick_cm, long_cm = (u_span, v_span) if u_span <= v_span else (v_span, u_span)
+            if thick_cm > 0:
+                adsk.core.ValueCommandInput.cast(inputs.itemById("jointWidth")).value = thick_cm
+            if jt == "Mortise":
+                if long_cm > 0:
+                    adsk.core.ValueCommandInput.cast(inputs.itemById("tenonWidth")).value = long_cm
+                if ref_depth_cm > 1e-4:
+                    adsk.core.ValueCommandInput.cast(inputs.itemById("jointDepth")).value = ref_depth_cm
+            elif long_cm > 0:
+                adsk.core.ValueCommandInput.cast(inputs.itemById("jointDepth")).value = long_cm
+        return
+
     if width_cm > 0:
         adsk.core.ValueCommandInput.cast(inputs.itemById("jointWidth")).value = width_cm
     if ref_depth_cm > 1e-4:
@@ -446,6 +489,14 @@ class JoineryInputChangedHandler(adsk.core.InputChangedEventHandler):
             if changed_id in ("refBoard", "jointEdge", "jointFace"):
                 _apply_board_reference(inputs)
                 return
+            if changed_id == "biscuitSize":
+                preset_name = adsk.core.DropDownCommandInput.cast(args.input).selectedItem.name
+                w_expr, t_expr, d_expr = _BISCUIT_PRESETS.get(preset_name, ("", "", ""))
+                if w_expr:
+                    adsk.core.ValueCommandInput.cast(inputs.itemById("jointWidth")).expression = w_expr
+                    adsk.core.ValueCommandInput.cast(inputs.itemById("holeDia")).expression = t_expr
+                    adsk.core.ValueCommandInput.cast(inputs.itemById("jointDepth")).expression = d_expr
+                return
             if changed_id != "jointType":
                 return
             jt = adsk.core.DropDownCommandInput.cast(args.input).selectedItem.name
@@ -468,6 +519,10 @@ class JoineryInputChangedHandler(adsk.core.InputChangedEventHandler):
             ref_sel = adsk.core.SelectionCommandInput.cast(inputs.itemById("refBoard"))
             if ref_sel:
                 ref_sel.isVisible = jt in _BOARD_REF_JOINTS or jt in _TWO_BOARD_JOINTS
+
+            biscuit_dd = adsk.core.DropDownCommandInput.cast(inputs.itemById("biscuitSize"))
+            if biscuit_dd:
+                biscuit_dd.isVisible = jt == "Biscuit Slot"
 
             for input_id in _ALL_PARAM_INPUT_IDS:
                 inputs.itemById(input_id).isVisible = False
@@ -594,6 +649,12 @@ class JoineryCommandCreatedHandler(adsk.core.CommandCreatedEventHandler):
             inputs.addIntegerSpinnerCommandInput(
                 "holeCount", "Hole Count", 1, 12, 1, 2
             ).isVisible = False
+            biscuit_dd = inputs.addDropDownCommandInput(
+                "biscuitSize", "Biscuit Size", adsk.core.DropDownStyles.TextListDropDownStyle
+            )
+            for idx, b_name in enumerate(_BISCUIT_PRESETS):
+                biscuit_dd.listItems.add(b_name, idx == 0, "")
+            biscuit_dd.isVisible = False
             inputs.addValueInput(
                 "holeDia", "Pocket Dia", "in", adsk.core.ValueInput.createByString("0.375 in")
             ).isVisible = False

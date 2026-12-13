@@ -2,6 +2,10 @@
 
 All notable changes to **TimberLine** are documented in this file.
 
+## [1.9.7] - 2026-12-13
+### Improved
+- **Add Joinery UI Polish:** Fixed parameter labels (`Finger Count`, `Tail Count`, `Pin Count`, `Slot Count`, `End Inset`, `Pilot Dia`), added `#20 / #10 / #0` **Biscuit Size** presets for `Biscuit Slot`, and added **Reference Board** auto-sizing for `Mortise` and `Bridle (Open Mortise)`.
+
 ## [1.9.6] - 2026-12-13
 ### Fixed
 - **Add Joinery Dialog & Live Preview:** Eliminated timeline sketch creation/deletion inside `InputChangedEventHandler` using pure-math plane projection (`_compute_ref_params_on_face`), ordered **Reference Board** before **Reference Edge**, handled foreign-board edge clicks gracefully, enlarged the dialog (`420×500`) with a 3-row **How to Use** box, and surfaced any preview error directly in **How to Use**.

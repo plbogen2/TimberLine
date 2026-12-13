@@ -779,6 +779,19 @@ class TestFusionCommands(unittest.TestCase):
         finally:
             joinery_command._execute_joinery = orig_exec
 
+        # Biscuit preset dropdown + Mortise/Bridle refBoard auto-sizing
+        inputs.itemById("jointType").select("Biscuit Slot")
+        chg.notify(types.SimpleNamespace(inputs=inputs, input=inputs.itemById("jointType")))
+        self.assertEqual(inputs.itemById("holeCount").name, "Slot Count")
+        inputs.itemById("biscuitSize").select('#10 (2-1/8" x 5/32" x 3/8")')
+        chg.notify(types.SimpleNamespace(inputs=inputs, input=inputs.itemById("biscuitSize")))
+        self.assertEqual(inputs.itemById("jointWidth").expression, "2.125 in")
+
+        for jt_ref in ("Mortise", "Bridle (Open Mortise)"):
+            inputs.itemById("jointType").select(jt_ref)
+            chg.notify(types.SimpleNamespace(inputs=inputs, input=inputs.itemById("jointType")))
+            self.assertTrue(inputs.itemById("refBoard").isVisible)
+
 
 if __name__ == "__main__":
     unittest.main()
