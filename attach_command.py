@@ -111,12 +111,7 @@ def _cut_miter_wedge(
     )
 
 
-def _execute_attach(inputs: adsk.core.CommandInputs, record_log: bool = True) -> None:
-    app = adsk.core.Application.get()
-    design = adsk.fusion.Design.cast(app.activeProduct)
-    if not design:
-        return
-
+def _read_attach_inputs(inputs: adsk.core.CommandInputs):
     face_sel = adsk.core.SelectionCommandInput.cast(inputs.itemById("attachFace"))
     edge_sel = adsk.core.SelectionCommandInput.cast(inputs.itemById("attachEdge"))
     if (
@@ -125,99 +120,49 @@ def _execute_attach(inputs: adsk.core.CommandInputs, record_log: bool = True) ->
         or face_sel.selectionCount == 0
         or edge_sel.selectionCount == 0
     ):
-        return
-
-    face = adsk.fusion.BRepFace.cast(face_sel.selection(0).entity)
-    edge = adsk.fusion.BRepEdge.cast(edge_sel.selection(0).entity)
-    existing_body = face.body
-    existing_comp = (
-        existing_body.parentComponent
-        if existing_body and existing_body.parentComponent
-        else design.activeComponent
-    )
+        return None
+    length_cm = adsk.core.ValueCommandInput.cast(inputs.itemById("attachLength")).value
+    if length_cm <= 0:
+        return None
 
     size_label = adsk.core.DropDownCommandInput.cast(
         inputs.itemById("attachLumberSize")
     ).selectedItem.name
-    lumber = lumber_catalog.LUMBER_BY_LABEL[size_label]
-    length_cm = adsk.core.ValueCommandInput.cast(
-        inputs.itemById("attachLength")
-    ).value
-    if length_cm <= 0:
-        return
+    angle_rad = adsk.core.ValueCommandInput.cast(inputs.itemById("attachOuterAngle")).value
+    return {
+        "face": adsk.fusion.BRepFace.cast(face_sel.selection(0).entity),
+        "edge": adsk.fusion.BRepEdge.cast(edge_sel.selection(0).entity),
+        "lumber": lumber_catalog.LUMBER_BY_LABEL[size_label],
+        "length_cm": length_cm,
+        "length_mode": adsk.core.DropDownCommandInput.cast(
+            inputs.itemById("attachLengthMode")
+        ).selectedItem.name,
+        "joint_type": adsk.core.DropDownCommandInput.cast(
+            inputs.itemById("attachJointType")
+        ).selectedItem.name,
+        "on_edge": adsk.core.BoolValueCommandInput.cast(inputs.itemById("attachOnEdge")).value,
+        "flip_dir": adsk.core.BoolValueCommandInput.cast(inputs.itemById("attachFlip")).value,
+        "new_comp": adsk.core.BoolValueCommandInput.cast(inputs.itemById("attachNewComp")).value,
+        "joint_depth_cm": adsk.core.ValueCommandInput.cast(
+            inputs.itemById("attachJointDepth")
+        ).value,
+        "offset_cm": adsk.core.ValueCommandInput.cast(inputs.itemById("attachOffset")).value,
+        "outer_angle_deg": angle_rad * (180.0 / 3.141592653589793) if angle_rad > 0 else 90.0,
+    }
 
-    length_mode = adsk.core.DropDownCommandInput.cast(
-        inputs.itemById("attachLengthMode")
-    ).selectedItem.name
-    joint_type = adsk.core.DropDownCommandInput.cast(
-        inputs.itemById("attachJointType")
-    ).selectedItem.name
-    on_edge = adsk.core.BoolValueCommandInput.cast(
-        inputs.itemById("attachOnEdge")
-    ).value
-    flip_dir = adsk.core.BoolValueCommandInput.cast(
-        inputs.itemById("attachFlip")
-    ).value
-    new_comp = adsk.core.BoolValueCommandInput.cast(
-        inputs.itemById("attachNewComp")
-    ).value
 
-    joint_depth_cm = adsk.core.ValueCommandInput.cast(
-        inputs.itemById("attachJointDepth")
-    ).value
-    offset_cm = adsk.core.ValueCommandInput.cast(
-        inputs.itemById("attachOffset")
-    ).value
-    angle_rad = adsk.core.ValueCommandInput.cast(
-        inputs.itemById("attachOuterAngle")
-    ).value
-    outer_angle_deg = angle_rad * (180.0 / 3.141592653589793) if angle_rad > 0 else 90.0
+def _resolve_target_component(design, existing_comp, new_comp: bool, board_name: str):
+    if not new_comp:
+        return existing_comp
+    try:
+        occ = design.rootComponent.occurrences.addNewComponent(adsk.core.Matrix3D.create())
+        occ.component.name = board_name
+        return occ.component
+    except RuntimeError:
+        return existing_comp
 
-    ref_sketch = existing_comp.sketches.add(face)
-    bounds = joinery_base.face_bounds_2d(ref_sketch, face)
-    p0 = ref_sketch.modelToSketchSpace(edge.startVertex.geometry)
-    p1 = ref_sketch.modelToSketchSpace(edge.endVertex.geometry)
-    existing_depth_cm = (
-        joinery_base.measure_body_depth_into_face(
-            ref_sketch, existing_body, fallback_span=False
-        )
-        if existing_body
-        else 0.0
-    )
 
-    plan = attach_planner.compute_attach_plan(
-        face_bounds=bounds,
-        edge_p0=(p0.x, p0.y),
-        edge_p1=(p1.x, p1.y),
-        lumber=lumber,
-        length_cm=length_cm,
-        existing_depth_cm=existing_depth_cm,
-        on_edge=on_edge,
-        joint_type=joint_type,
-        length_mode=length_mode,
-        flip_along_edge=flip_dir,
-        joint_depth_cm=joint_depth_cm,
-        offset_cm=offset_cm,
-        outer_angle_deg=outer_angle_deg,
-    )
-    board_name = lumber_catalog.format_component_name(
-        lumber.nominal, plan.new_board_length_cm
-    )
-
-    if new_comp:
-        try:
-            occ = design.rootComponent.occurrences.addNewComponent(
-                adsk.core.Matrix3D.create()
-            )
-            target_comp = occ.component
-            target_comp.name = board_name
-        except RuntimeError:
-            target_comp = existing_comp
-    else:
-        target_comp = existing_comp
-
-    # 1. Create start plane (and miter planes if needed) BEFORE cutting `face`,
-    #    because cutting `face` can split/invalidate its BRepFace reference.
+def _build_attached_body(target_comp, face, edge, lumber, plan, board_name: str):
     if abs(plan.start_z_cm) > 1e-6:
         p_in = target_comp.constructionPlanes.createInput()
         p_in.setByOffset(face, adsk.core.ValueInput.createByReal(plan.start_z_cm))
@@ -233,7 +178,6 @@ def _execute_attach(inputs: adsk.core.CommandInputs, record_log: bool = True) ->
         )
         start_plane = target_comp.constructionPlanes.add(tilt_in)
 
-    # 2. Create the new board body first
     sk = target_comp.sketches.add(start_plane)
     sk.name = f"{lumber.nominal} Attached"
     u0, v0, u1, v1 = plan.cross_section_rect
@@ -243,41 +187,31 @@ def _execute_attach(inputs: adsk.core.CommandInputs, record_log: bool = True) ->
     )
     board_profs = joinery_base.collect_profiles_in_rects(sk, [plan.cross_section_rect])
     if board_profs.count == 0:
-        ref_sketch.deleteMe()
-        return
+        return None
     extrudes = target_comp.features.extrudeFeatures
     ext_in = extrudes.createInput(
         board_profs, adsk.fusion.FeatureOperations.NewBodyFeatureOperation
     )
-    ext_in.setDistanceExtent(
-        False, adsk.core.ValueInput.createByReal(plan.extrude_z_cm)
-    )
+    ext_in.setDistanceExtent(False, adsk.core.ValueInput.createByReal(plan.extrude_z_cm))
     feat = extrudes.add(ext_in)
     new_body = feat.bodies.item(0)
     new_body.name = board_name
+    return new_body
 
-    # 3. Cut miter wedges (before cutting `face`) or pocket/lap/rabbet/dado
+
+def _apply_attach_cuts(
+    existing_comp, target_comp, face, ref_sketch, plan, existing_body, new_body, joint_type: str
+) -> None:
     if plan.miter_existing_tri and existing_body:
         _cut_miter_wedge(
-            existing_comp,
-            face,
-            ref_sketch,
-            plan,
-            plan.miter_existing_tri,
-            existing_body,
-            "Miter Existing",
+            existing_comp, face, ref_sketch, plan, plan.miter_existing_tri, existing_body, "Miter Existing"
         )
     if plan.miter_new_tri:
         _cut_miter_wedge(
-            target_comp,
-            face,
-            ref_sketch,
-            plan,
-            plan.miter_new_tri,
-            new_body,
-            "Miter New",
+            target_comp, face, ref_sketch, plan, plan.miter_new_tri, new_body, "Miter New"
         )
     if plan.existing_cut_depth_cm > 0 and existing_body:
+        u0, v0, u1, v1 = plan.cross_section_rect
         cut_sk = existing_comp.sketches.add(face)
         cut_sk.name = f"{joint_type} Cut"
         cut_sk.sketchCurves.sketchLines.addTwoPointRectangle(
@@ -285,19 +219,69 @@ def _execute_attach(inputs: adsk.core.CommandInputs, record_log: bool = True) ->
             adsk.core.Point3D.create(u1, v1, 0.0),
         )
         _cut_profiles(
-            existing_comp,
-            cut_sk,
-            existing_body,
-            -plan.existing_cut_depth_cm,
-            [plan.cross_section_rect],
+            existing_comp, cut_sk, existing_body, -plan.existing_cut_depth_cm, [plan.cross_section_rect]
         )
 
+
+def _execute_attach(inputs: adsk.core.CommandInputs, record_log: bool = True) -> None:
+    app = adsk.core.Application.get()
+    design = adsk.fusion.Design.cast(app.activeProduct)
+    if not design:
+        return
+    cfg = _read_attach_inputs(inputs)
+    if cfg is None:
+        return
+
+    face, edge = cfg["face"], cfg["edge"]
+    existing_body = face.body
+    existing_comp = (
+        existing_body.parentComponent
+        if existing_body and existing_body.parentComponent
+        else design.activeComponent
+    )
+    ref_sketch = existing_comp.sketches.add(face)
+    bounds = joinery_base.face_bounds_2d(ref_sketch, face)
+    p0 = ref_sketch.modelToSketchSpace(edge.startVertex.geometry)
+    p1 = ref_sketch.modelToSketchSpace(edge.endVertex.geometry)
+    existing_depth_cm = (
+        joinery_base.measure_body_depth_into_face(ref_sketch, existing_body, fallback_span=False)
+        if existing_body
+        else 0.0
+    )
+    plan = attach_planner.compute_attach_plan(
+        face_bounds=bounds,
+        edge_p0=(p0.x, p0.y),
+        edge_p1=(p1.x, p1.y),
+        lumber=cfg["lumber"],
+        length_cm=cfg["length_cm"],
+        existing_depth_cm=existing_depth_cm,
+        on_edge=cfg["on_edge"],
+        joint_type=cfg["joint_type"],
+        length_mode=cfg["length_mode"],
+        flip_along_edge=cfg["flip_dir"],
+        joint_depth_cm=cfg["joint_depth_cm"],
+        offset_cm=cfg["offset_cm"],
+        outer_angle_deg=cfg["outer_angle_deg"],
+    )
+    board_name = lumber_catalog.format_component_name(
+        cfg["lumber"].nominal, plan.new_board_length_cm
+    )
+    target_comp = _resolve_target_component(
+        design, existing_comp, cfg["new_comp"], board_name
+    )
+    new_body = _build_attached_body(
+        target_comp, face, edge, cfg["lumber"], plan, board_name
+    )
+    if new_body is None:
+        ref_sketch.deleteMe()
+        return
+    _apply_attach_cuts(
+        existing_comp, target_comp, face, ref_sketch, plan, existing_body, new_body, cfg["joint_type"]
+    )
     ref_sketch.deleteMe()
 
     if record_log:
-        operation_log.SESSION_LOG.record(
-            "Attach Board", f"{board_name} [{joint_type}]"
-        )
+        operation_log.SESSION_LOG.record("Attach Board", f"{board_name} [{cfg['joint_type']}]")
 
 
 class AttachExecuteHandler(adsk.core.CommandEventHandler):
@@ -392,21 +376,12 @@ class AttachCommandCreatedHandler(adsk.core.CommandCreatedEventHandler):
             face_sel.addSelectionFilter("PlanarFaces")
             face_sel.setSelectionLimits(1, 1)
 
-            edge_sel = inputs.addSelectionInput(
-                "attachEdge",
-                "Snap Edge",
-                "Select edge on that face to align the new board flush",
+            fusion_ui.add_selection(
+                inputs, "attachEdge", "Snap Edge", "Select edge on that face to align the new board flush", ("Edges",), 1, 1
             )
-            edge_sel.addSelectionFilter("Edges")
-            edge_sel.setSelectionLimits(1, 1)
-
-            size_dd = inputs.addDropDownCommandInput(
-                "attachLumberSize",
-                "New Board Size",
-                adsk.core.DropDownStyles.TextListDropDownStyle,
+            fusion_ui.add_dropdown(
+                inputs, "attachLumberSize", "New Board Size", [item.label for item in lumber_catalog.LUMBER_SIZES]
             )
-            for idx, item in enumerate(lumber_catalog.LUMBER_SIZES):
-                size_dd.listItems.add(item.label, idx == 0, "")
 
             inputs.addValueInput(
                 "attachLength",
@@ -415,21 +390,12 @@ class AttachCommandCreatedHandler(adsk.core.CommandCreatedEventHandler):
                 adsk.core.ValueInput.createByString("48 in"),
             )
 
-            mode_dd = inputs.addDropDownCommandInput(
-                "attachLengthMode",
-                "Length Mode",
-                adsk.core.DropDownStyles.TextListDropDownStyle,
+            fusion_ui.add_dropdown(
+                inputs, "attachLengthMode", "Length Mode", attach_planner.LENGTH_MODES
             )
-            for idx, mode in enumerate(attach_planner.LENGTH_MODES):
-                mode_dd.listItems.add(mode, idx == 0, "")
-
-            jt_dd = inputs.addDropDownCommandInput(
-                "attachJointType",
-                "Corner Joint",
-                adsk.core.DropDownStyles.TextListDropDownStyle,
+            fusion_ui.add_dropdown(
+                inputs, "attachJointType", "Corner Joint", attach_planner.ATTACH_JOINT_TYPES
             )
-            for idx, jt in enumerate(attach_planner.ATTACH_JOINT_TYPES):
-                jt_dd.listItems.add(jt, idx == 0, "")
 
             inputs.addValueInput(
                 "attachOffset",
@@ -460,21 +426,14 @@ class AttachCommandCreatedHandler(adsk.core.CommandCreatedEventHandler):
                 "attachNewComp", "Create New Component", True, "", False
             )
 
-            on_exec = AttachExecuteHandler()
-            cmd.execute.add(on_exec)
-            self._handlers.append(on_exec)
-
-            on_prev = AttachPreviewHandler()
-            cmd.executePreview.add(on_prev)
-            self._handlers.append(on_prev)
-
-            on_chg = AttachInputChangedHandler()
-            cmd.inputChanged.add(on_chg)
-            self._handlers.append(on_chg)
-
-            on_val = AttachValidateHandler()
-            cmd.validateInputs.add(on_val)
-            self._handlers.append(on_val)
+            fusion_ui.wire_handlers(
+                cmd,
+                self._handlers,
+                execute=AttachExecuteHandler(),
+                executePreview=AttachPreviewHandler(),
+                inputChanged=AttachInputChangedHandler(),
+                validateInputs=AttachValidateHandler(),
+            )
         except Exception:
             ui = adsk.core.Application.get().userInterface
             if ui:

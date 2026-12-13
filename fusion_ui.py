@@ -14,6 +14,51 @@ def log_exception(context: str) -> None:
         app.log(f"[TimberLine] {context}:\n{traceback.format_exc()}")
 
 
+def add_dropdown(
+    inputs,
+    input_id: str,
+    label: str,
+    items,
+    default_index: int = 0,
+    visible: bool = True,
+):
+    """Create a TextListDropDownCommandInput populated with ``items``."""
+    dd = inputs.addDropDownCommandInput(
+        input_id, label, adsk.core.DropDownStyles.TextListDropDownStyle
+    )
+    for idx, item in enumerate(items):
+        dd.listItems.add(item, idx == default_index, "")
+    dd.isVisible = visible
+    return dd
+
+
+def add_selection(
+    inputs,
+    input_id: str,
+    label: str,
+    prompt: str,
+    filters,
+    min_sel: int = 0,
+    max_sel: int = 1,
+    visible: bool = True,
+):
+    """Create a SelectionCommandInput with selection filters and limits."""
+    sel = inputs.addSelectionInput(input_id, label, prompt)
+    for flt in filters:
+        sel.addSelectionFilter(flt)
+    sel.setSelectionLimits(min_sel, max_sel)
+    sel.isVisible = visible
+    return sel
+
+
+def wire_handlers(cmd, handlers: List, **event_handlers) -> None:
+    """Attach command event handlers (execute, executePreview, inputChanged, validateInputs)."""
+    for event_name, handler in event_handlers.items():
+        if handler is not None:
+            getattr(cmd, event_name).add(handler)
+            handlers.append(handler)
+
+
 def _remove_legacy_control(
     ui: adsk.core.UserInterface, panel_id: str, cmd_id: str
 ) -> None:

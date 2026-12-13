@@ -200,38 +200,27 @@ class PanelCommandCreatedHandler(adsk.core.CommandCreatedEventHandler):
             cmd = args.command
             inputs = cmd.commandInputs
 
-            sel = inputs.addSelectionInput(
+            fusion_ui.add_selection(
+                inputs,
                 "panelBoards",
                 "Surrounding Boards",
                 "Select 2 or more boards framing the space to fill (e.g. 4 for box, 6 for hexagon)",
+                ("Bodies",),
+                2,
+                0,
             )
-            sel.addSelectionFilter("Bodies")
-            sel.setSelectionLimits(2, 0)
-
-            sheet_dd = inputs.addDropDownCommandInput(
-                "panelSheetType",
-                "Panel Material",
-                adsk.core.DropDownStyles.TextListDropDownStyle,
+            sheet_labels = [item.label for item in lumber_catalog.SHEET_THICKNESSES]
+            default_sheet = next(
+                (i for i, it in enumerate(lumber_catalog.SHEET_THICKNESSES) if it.name == '1/4" Plywood'),
+                0,
             )
-            for idx, item in enumerate(lumber_catalog.SHEET_THICKNESSES):
-                is_default = item.name == '1/4" Plywood'
-                sheet_dd.listItems.add(item.label, is_default, "")
-
-            plane_dd = inputs.addDropDownCommandInput(
-                "panelPlane",
-                "Panel Plane",
-                adsk.core.DropDownStyles.TextListDropDownStyle,
+            fusion_ui.add_dropdown(
+                inputs, "panelSheetType", "Panel Material", sheet_labels, default_index=default_sheet
             )
-            for idx, p in enumerate(panel_planner.PANEL_PLANES):
-                plane_dd.listItems.add(p, idx == 0, "")
-
-            align_dd = inputs.addDropDownCommandInput(
-                "panelAlignment",
-                "Joint / Alignment",
-                adsk.core.DropDownStyles.TextListDropDownStyle,
+            fusion_ui.add_dropdown(inputs, "panelPlane", "Panel Plane", panel_planner.PANEL_PLANES)
+            fusion_ui.add_dropdown(
+                inputs, "panelAlignment", "Joint / Alignment", panel_planner.PANEL_ALIGNMENTS
             )
-            for idx, a in enumerate(panel_planner.PANEL_ALIGNMENTS):
-                align_dd.listItems.add(a, idx == 0, "")
 
             inputs.addValueInput(
                 "panelDepth",
@@ -240,17 +229,13 @@ class PanelCommandCreatedHandler(adsk.core.CommandCreatedEventHandler):
                 adsk.core.ValueInput.createByString("0.25 in"),
             )
 
-            on_exec = PanelExecuteHandler()
-            cmd.execute.add(on_exec)
-            self._handlers.append(on_exec)
-
-            on_prev = PanelPreviewHandler()
-            cmd.executePreview.add(on_prev)
-            self._handlers.append(on_prev)
-
-            on_val = PanelValidateHandler()
-            cmd.validateInputs.add(on_val)
-            self._handlers.append(on_val)
+            fusion_ui.wire_handlers(
+                cmd,
+                self._handlers,
+                execute=PanelExecuteHandler(),
+                executePreview=PanelPreviewHandler(),
+                validateInputs=PanelValidateHandler(),
+            )
         except Exception:
             ui = adsk.core.Application.get().userInterface
             if ui:

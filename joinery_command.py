@@ -404,42 +404,23 @@ class JoineryCommandCreatedHandler(adsk.core.CommandCreatedEventHandler):
                 cmd.setDialogMinimumSize(360, 380)
             inputs = cmd.commandInputs
 
-            jt_dd = inputs.addDropDownCommandInput(
-                "jointType", "Joint Type", adsk.core.DropDownStyles.TextListDropDownStyle
-            )
-            for idx, jt in enumerate(JOINT_TYPES):
-                jt_dd.listItems.add(jt, idx == 0, "")
-
+            fusion_ui.add_dropdown(inputs, "jointType", "Joint Type", JOINT_TYPES)
             inputs.addTextBoxCommandInput(
                 "joineryHint", "How to Use", _hint_for_joint(JOINT_TYPES[0]), 3, True
             )
 
-            face_sel = inputs.addSelectionInput(
-                "jointFace", "Target Face", "Select the planar face to cut"
+            fusion_ui.add_selection(
+                inputs, "jointFace", "Target Face", "Select the planar face to cut", ("PlanarFaces",)
             )
-            face_sel.addSelectionFilter("PlanarFaces")
-            face_sel.setSelectionLimits(0, 1)
-
-            tgt_sel = inputs.addSelectionInput(
-                "targetBoard", "Target Board", "Select the board to cut into"
+            fusion_ui.add_selection(
+                inputs, "targetBoard", "Target Board", "Select the board to cut into", ("Bodies",), visible=False
             )
-            tgt_sel.addSelectionFilter("Bodies")
-            tgt_sel.setSelectionLimits(0, 1)
-            tgt_sel.isVisible = False
-
-            ref_sel = inputs.addSelectionInput(
-                "refBoard",
-                "Reference Board",
-                "Optional: select mating board to auto-size width & depth",
+            fusion_ui.add_selection(
+                inputs, "refBoard", "Reference Board", "Optional: select mating board to auto-size width & depth", ("Bodies",)
             )
-            ref_sel.addSelectionFilter("Bodies")
-            ref_sel.setSelectionLimits(0, 1)
-
-            edge_sel = inputs.addSelectionInput(
-                "jointEdge", "Reference Edge", "Optional if Reference Board is picked"
+            fusion_ui.add_selection(
+                inputs, "jointEdge", "Reference Edge", "Optional if Reference Board is picked", ("Edges",)
             )
-            edge_sel.addSelectionFilter("Edges")
-            edge_sel.setSelectionLimits(0, 1)
 
             inputs.addValueInput(
                 "jointOffset", "Offset from Edge", "in", adsk.core.ValueInput.createByString("6 in")
@@ -462,26 +443,15 @@ class JoineryCommandCreatedHandler(adsk.core.CommandCreatedEventHandler):
             inputs.addIntegerSpinnerCommandInput(
                 "holeCount", "Hole Count", 1, 12, 1, 2
             ).isVisible = False
-            biscuit_dd = inputs.addDropDownCommandInput(
-                "biscuitSize", "Biscuit Size", adsk.core.DropDownStyles.TextListDropDownStyle
+            fusion_ui.add_dropdown(
+                inputs, "biscuitSize", "Biscuit Size", _BISCUIT_PRESETS, visible=False
             )
-            for idx, b_name in enumerate(_BISCUIT_PRESETS):
-                biscuit_dd.listItems.add(b_name, idx == 0, "")
-            biscuit_dd.isVisible = False
-
-            dt_dir = inputs.addDropDownCommandInput(
-                "dovetailDir", "Direction", adsk.core.DropDownStyles.TextListDropDownStyle
+            fusion_ui.add_dropdown(
+                inputs, "dovetailDir", "Direction", ("Along Face (Long)", "Across Face (Short)"), visible=False
             )
-            dt_dir.listItems.add("Along Face (Long)", True, "")
-            dt_dir.listItems.add("Across Face (Short)", False, "")
-            dt_dir.isVisible = False
-
-            dt_pol = inputs.addDropDownCommandInput(
-                "dovetailPolarity", "Profile Type", adsk.core.DropDownStyles.TextListDropDownStyle
+            fusion_ui.add_dropdown(
+                inputs, "dovetailPolarity", "Profile Type", ("Slot (Negative / Cut)", "Dovetail (Positive / Cut Sides)"), visible=False
             )
-            dt_pol.listItems.add("Slot (Negative / Cut)", True, "")
-            dt_pol.listItems.add("Dovetail (Positive / Cut Sides)", False, "")
-            dt_pol.isVisible = False
 
             inputs.addValueInput(
                 "dovetailAngle", "Dovetail Angle", "deg", adsk.core.ValueInput.createByString("10 deg")
@@ -496,21 +466,14 @@ class JoineryCommandCreatedHandler(adsk.core.CommandCreatedEventHandler):
                 "holeInset", "Edge Inset", "in", adsk.core.ValueInput.createByString("0.75 in")
             ).isVisible = False
 
-            on_exec = JoineryExecuteHandler()
-            cmd.execute.add(on_exec)
-            self._handlers.append(on_exec)
-
-            on_prev = JoineryPreviewHandler()
-            cmd.executePreview.add(on_prev)
-            self._handlers.append(on_prev)
-
-            on_chg = JoineryInputChangedHandler()
-            cmd.inputChanged.add(on_chg)
-            self._handlers.append(on_chg)
-
-            on_val = JoineryValidateHandler()
-            cmd.validateInputs.add(on_val)
-            self._handlers.append(on_val)
+            fusion_ui.wire_handlers(
+                cmd,
+                self._handlers,
+                execute=JoineryExecuteHandler(),
+                executePreview=JoineryPreviewHandler(),
+                inputChanged=JoineryInputChangedHandler(),
+                validateInputs=JoineryValidateHandler(),
+            )
         except Exception:
             ui = adsk.core.Application.get().userInterface
             if ui:

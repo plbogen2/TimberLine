@@ -2,6 +2,10 @@
 
 All notable changes to **TimberLine** are documented in this file.
 
+## [1.10.3] - 2026-12-13
+### Refactored
+- **Design Pattern Refactors:** Added `_ATTACH_PLANNERS` strategy table in `attach_planner.py`, shared `add_dropdown` / `add_selection` / `wire_handlers` factory helpers in `fusion_ui.py` across command dialogs, and split `_execute_attach` in `attach_command.py` into `_read_attach_inputs`, `_resolve_target_component`, `_build_attached_body`, and `_apply_attach_cuts`.
+
 ## [1.10.2] - 2026-12-13
 ### Refactored
 - **Code Quality & Cleanup:** Extracted `joinery_ref.py` from `joinery_command.py`, deduplicated `face_bounds_2d` and `measure_body_depth_into_face` into `joinery/base.py`, refactored `compute_corner_cuts` into a strategy dispatch map, hid temporary construction sketches in `sliding_dovetail.py` and `scarf.py`, and replaced silent `except Exception: pass` blocks with `fusion_ui.log_exception`.

@@ -273,33 +273,18 @@ class CornerCommandCreatedHandler(adsk.core.CommandCreatedEventHandler):
             cmd = args.command
             inputs = cmd.commandInputs
 
-            sel_a = inputs.addSelectionInput(
-                "cornerBoardA", "Board A", "Select first board at the corner"
+            fusion_ui.add_selection(
+                inputs, "cornerBoardA", "Board A", "Select first board at the corner", ("Bodies",), 1, 1
             )
-            sel_a.addSelectionFilter("Bodies")
-            sel_a.setSelectionLimits(1, 1)
-
-            sel_b = inputs.addSelectionInput(
-                "cornerBoardB", "Board B", "Select second overlapping board"
+            fusion_ui.add_selection(
+                inputs, "cornerBoardB", "Board B", "Select second overlapping board", ("Bodies",), 1, 1
             )
-            sel_b.addSelectionFilter("Bodies")
-            sel_b.setSelectionLimits(1, 1)
-
-            jt_dd = inputs.addDropDownCommandInput(
-                "cornerJointType",
-                "Corner Joint",
-                adsk.core.DropDownStyles.TextListDropDownStyle,
+            fusion_ui.add_dropdown(
+                inputs, "cornerJointType", "Corner Joint", corner_planner.CORNER_CONVERT_TYPES
             )
-            for idx, jt in enumerate(corner_planner.CORNER_CONVERT_TYPES):
-                jt_dd.listItems.add(jt, idx == 0, "")
-
-            ax_dd = inputs.addDropDownCommandInput(
-                "cornerAxis",
-                "Lap / Miter Axis",
-                adsk.core.DropDownStyles.TextListDropDownStyle,
+            fusion_ui.add_dropdown(
+                inputs, "cornerAxis", "Lap / Miter Axis", corner_planner.AXIS_CHOICES
             )
-            for idx, ax in enumerate(corner_planner.AXIS_CHOICES):
-                ax_dd.listItems.add(ax, idx == 0, "")
 
             inputs.addValueInput(
                 "cornerFingerWidth",
@@ -308,21 +293,14 @@ class CornerCommandCreatedHandler(adsk.core.CommandCreatedEventHandler):
                 adsk.core.ValueInput.createByString("0.5 in"),
             ).isVisible = False
 
-            on_exec = CornerExecuteHandler()
-            cmd.execute.add(on_exec)
-            self._handlers.append(on_exec)
-
-            on_prev = CornerPreviewHandler()
-            cmd.executePreview.add(on_prev)
-            self._handlers.append(on_prev)
-
-            on_chg = CornerInputChangedHandler()
-            cmd.inputChanged.add(on_chg)
-            self._handlers.append(on_chg)
-
-            on_val = CornerValidateHandler()
-            cmd.validateInputs.add(on_val)
-            self._handlers.append(on_val)
+            fusion_ui.wire_handlers(
+                cmd,
+                self._handlers,
+                execute=CornerExecuteHandler(),
+                executePreview=CornerPreviewHandler(),
+                inputChanged=CornerInputChangedHandler(),
+                validateInputs=CornerValidateHandler(),
+            )
         except Exception:
             ui = adsk.core.Application.get().userInterface
             if ui:
