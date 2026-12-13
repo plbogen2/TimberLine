@@ -178,17 +178,42 @@ def compute_centered_groove_rect(
 
 def compute_finger_cut_rects(
     face_bounds: Rect2D,
-    count: int,
+    count: int = 0,
     cut_even: bool = True,
     overcut: float = 0.01,
+    finger_width: float = 0.0,
 ) -> List[Rect2D]:
-    """Divide the face's longer axis into ``count`` fingers and return cut rects."""
-    if count <= 1:
-        return []
+    """Fill fingers of ``finger_width`` (or ``count`` equal slices) across the longer axis."""
     u_min, v_min, u_max, v_max = face_bounds
     face_u = u_max - u_min
     face_v = v_max - v_min
     rects: List[Rect2D] = []
+
+    if finger_width > 0.0:
+        if face_u >= face_v:
+            idx, cur = 0, u_min
+            while cur < u_max - 1e-4:
+                nxt = min(u_max, cur + finger_width)
+                if (idx % 2 == 0) == cut_even:
+                    x0 = cur - (overcut if idx == 0 else 0.0)
+                    x1 = nxt + (overcut if nxt >= u_max - 1e-4 else 0.0)
+                    rects.append((x0, v_min - overcut, x1, v_max + overcut))
+                cur = nxt
+                idx += 1
+            return rects
+        idx, cur = 0, v_min
+        while cur < v_max - 1e-4:
+            nxt = min(v_max, cur + finger_width)
+            if (idx % 2 == 0) == cut_even:
+                y0 = cur - (overcut if idx == 0 else 0.0)
+                y1 = nxt + (overcut if nxt >= v_max - 1e-4 else 0.0)
+                rects.append((u_min - overcut, y0, u_max + overcut, y1))
+            cur = nxt
+            idx += 1
+        return rects
+
+    if count <= 1:
+        return []
 
     if face_u >= face_v:
         step = face_u / count

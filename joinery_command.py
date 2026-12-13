@@ -128,11 +128,11 @@ _JOINT_UI_CONFIG: Dict[str, List[Tuple[str, str, str]]] = {
         ("jointDepth", "Groove Depth", "0.375 in"),
     ],
     "Box Joint (Even Slots)": [
-        ("holeCount", "Finger Count", ""),
+        ("jointWidth", "Finger Width", "0.5 in"),
         ("jointDepth", "Finger Depth", "0.75 in"),
     ],
     "Box Joint (Odd Slots)": [
-        ("holeCount", "Finger Count", ""),
+        ("jointWidth", "Finger Width", "0.5 in"),
         ("jointDepth", "Finger Depth", "0.75 in"),
     ],
     "Dovetail (Tails)": [

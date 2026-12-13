@@ -79,8 +79,7 @@ class TestCornerPlanner(unittest.TestCase):
             "Mortise & Tenon (A=Tenon, B=Mortise)",
             "Rabbet (A=Rabbet, B=Full)",
             "Rabbet (B=Rabbet, A=Full)",
-            "Box Joint (3-Finger)",
-            "Box Joint (5-Finger)",
+            "Box Joint",
         ):
             plan = corner_planner.compute_corner_cuts(self.box_a, self.box_b, jt)
             self.assertTrue(len(plan.a_boxes) >= 1 and len(plan.b_boxes) >= 1)

@@ -12,8 +12,7 @@ CORNER_CONVERT_TYPES = (
     "Mortise & Tenon (A=Tenon, B=Mortise)",
     "Rabbet (A=Rabbet, B=Full)",
     "Rabbet (B=Rabbet, A=Full)",
-    "Box Joint (3-Finger)",
-    "Box Joint (5-Finger)",
+    "Box Joint",
     "Butt (Trim A to B)",
     "Butt (Trim B to A)",
 )
@@ -124,6 +123,7 @@ def compute_corner_cuts(
     box_b: Box3D,
     joint_type: str = "Half-Lap",
     axis_choice: str = "Auto (Thinnest)",
+    finger_width_cm: float = 1.27,
 ) -> CornerCutPlan:
     """Compute the exact 3D cuts on Board A and Board B to convert their corner."""
     if joint_type not in CORNER_CONVERT_TYPES:
@@ -224,19 +224,23 @@ def compute_corner_cuts(
             extend_b_box=ext_b,
         )
 
-    if joint_type in ("Box Joint (3-Finger)", "Box Joint (5-Finger)"):
-        n_fingers = 3 if joint_type == "Box Joint (3-Finger)" else 5
+    if joint_type == "Box Joint":
         f_ax = max(range(3), key=lambda i: overlap[i + 3] - overlap[i])
         f_lo, f_hi = overlap[f_ax], overlap[f_ax + 3]
-        step = (f_hi - f_lo) / n_fingers
+        step = max(0.1, finger_width_cm)
         a_cuts = []
         b_cuts = []
-        for idx in range(n_fingers):
-            sl = _replace_axis(overlap, f_ax, f_lo + idx * step, f_lo + (idx + 1) * step)
+        idx = 0
+        cursor = f_lo
+        while cursor < f_hi - 1e-4:
+            nxt = min(f_hi, cursor + step)
+            sl = _replace_axis(overlap, f_ax, cursor, nxt)
             if idx % 2 == 0:
                 a_cuts.append(sl)
             else:
                 b_cuts.append(sl)
+            cursor = nxt
+            idx += 1
         return CornerCutPlan(
             joint_type=joint_type,
             a_boxes=tuple(a_cuts),

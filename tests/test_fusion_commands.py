@@ -803,6 +803,32 @@ class TestFusionCommands(unittest.TestCase):
         inputs.itemById("dovetailAngle").value = 0.244346  # ~14 deg
         joinery_command._execute_joinery(inputs)
 
+        # Box Joint finger_width mode (both U-major and V-major) + count fallback
+        self.assertGreater(
+            len(joinery_tools.compute_finger_cut_rects((0.0, 0.0, 10.0, 2.0), finger_width=2.5)),
+            0,
+        )
+        self.assertGreater(
+            len(joinery_tools.compute_finger_cut_rects((0.0, 0.0, 2.0, 10.0), finger_width=2.5)),
+            0,
+        )
+        inputs.itemById("jointType").select("Box Joint (Even Slots)")
+        chg.notify(types.SimpleNamespace(inputs=inputs, input=inputs.itemById("jointType")))
+        inputs.itemById("jointWidth").value = 0.0
+        joinery_command._execute_joinery(inputs)
+
+        # CornerInputChangedHandler toggles cornerFingerWidth visibility
+        c_cmd = FakeCommand()
+        corner_command.CornerCommandCreatedHandler([]).notify(types.SimpleNamespace(command=c_cmd))
+        c_in = c_cmd.commandInputs
+        c_in.itemById("cornerJointType").select("Box Joint")
+        c_cmd.inputChanged.handlers[0].notify(
+            types.SimpleNamespace(inputs=c_in, input=c_in.itemById("cornerJointType"))
+        )
+        self.assertTrue(c_in.itemById("cornerFingerWidth").isVisible)
+        bad_c = types.SimpleNamespace(inputs=None, input=None)
+        c_cmd.inputChanged.handlers[0].notify(bad_c)
+
 
 if __name__ == "__main__":
     unittest.main()

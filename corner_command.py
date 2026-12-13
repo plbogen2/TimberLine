@@ -153,8 +153,11 @@ def _execute_convert_corner(
         inputs.itemById("cornerAxis")
     ).selectedItem.name
 
+    fw_in = adsk.core.ValueCommandInput.cast(inputs.itemById("cornerFingerWidth"))
+    finger_w = fw_in.value if fw_in and fw_in.value > 0 else 1.27
+
     plan = corner_planner.compute_corner_cuts(
-        _body_box_3d(body_a), _body_box_3d(body_b), jt, axis_choice
+        _body_box_3d(body_a), _body_box_3d(body_b), jt, axis_choice, finger_width_cm=finger_w
     )
 
     if plan.use_boolean_trim_a:
@@ -216,6 +219,21 @@ class CornerPreviewHandler(adsk.core.CommandEventHandler):
         try:
             _execute_convert_corner(args.command.commandInputs, record_log=False)
             args.isValidResult = True
+        except Exception:
+            pass
+
+
+class CornerInputChangedHandler(adsk.core.InputChangedEventHandler):
+    def __init__(self):
+        super().__init__()
+
+    def notify(self, args: adsk.core.InputChangedEventArgs):
+        try:
+            if args.input.id == "cornerJointType":
+                jt = adsk.core.DropDownCommandInput.cast(args.input).selectedItem.name
+                fw_in = args.inputs.itemById("cornerFingerWidth")
+                if fw_in:
+                    fw_in.isVisible = jt == "Box Joint"
         except Exception:
             pass
 
@@ -283,6 +301,13 @@ class CornerCommandCreatedHandler(adsk.core.CommandCreatedEventHandler):
             for idx, ax in enumerate(corner_planner.AXIS_CHOICES):
                 ax_dd.listItems.add(ax, idx == 0, "")
 
+            inputs.addValueInput(
+                "cornerFingerWidth",
+                "Finger Width",
+                "in",
+                adsk.core.ValueInput.createByString("0.5 in"),
+            ).isVisible = False
+
             on_exec = CornerExecuteHandler()
             cmd.execute.add(on_exec)
             self._handlers.append(on_exec)
@@ -290,6 +315,10 @@ class CornerCommandCreatedHandler(adsk.core.CommandCreatedEventHandler):
             on_prev = CornerPreviewHandler()
             cmd.executePreview.add(on_prev)
             self._handlers.append(on_prev)
+
+            on_chg = CornerInputChangedHandler()
+            cmd.inputChanged.add(on_chg)
+            self._handlers.append(on_chg)
 
             on_val = CornerValidateHandler()
             cmd.validateInputs.add(on_val)

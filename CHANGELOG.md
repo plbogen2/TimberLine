@@ -2,6 +2,10 @@
 
 All notable changes to **TimberLine** are documented in this file.
 
+## [1.10.1] - 2026-12-13
+### Improved
+- **Finger-Width Box Joints:** Replaced fixed 3/5-finger presets in **Convert Corner** with a single **Box Joint** option and a **Finger Width** input (`0.5 in` default) that tiles across the full board width; updated **Box Joint (Even/Odd Slots)** in **Add Joinery** to use **Finger Width** (`0.5 in`) as well.
+
 ## [1.10.0] - 2026-12-13
 ### Added
 - **Expanded Convert Corner Joinery:** Added **Bridle (A=Tenon, B=Slot)**, **Mortise & Tenon** (both directions), **Rabbet** (both directions), and **Box Joint (3-Finger & 5-Finger)** to **Convert Corner** (`corner_planner.py`, `corner_command.py`).
