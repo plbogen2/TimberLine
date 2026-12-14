@@ -85,6 +85,7 @@ def pack_sheet_cuts(
     sheet_width_in: float,
     sheet_length_in: float,
     kerf_in: float = 0.125,
+    allow_rotation: bool = True,
 ) -> Tuple[List[PackedSheet], List[SheetCut]]:
     """Pack 2D rectangular parts onto sheets using shelf packing with kerf."""
     oversized: List[SheetCut] = []
@@ -93,7 +94,7 @@ def pack_sheet_cuts(
     for c in cuts:
         w, l = c.width_in, c.length_in
         fits_normal = w <= sheet_width_in + 1e-6 and l <= sheet_length_in + 1e-6
-        fits_rot = l <= sheet_width_in + 1e-6 and w <= sheet_length_in + 1e-6
+        fits_rot = allow_rotation and (l <= sheet_width_in + 1e-6 and w <= sheet_length_in + 1e-6)
         if not fits_normal and not fits_rot:
             oversized.append(c)
             continue
@@ -158,20 +159,44 @@ def pack_sheet_cuts(
     return packed, oversized
 
 
+def compute_board_feet(thickness_in: float, width_in: float, length_in: float) -> float:
+    """Return board feet ``(T * W * L) / 144`` for dimensions in inches."""
+    return (thickness_in * width_in * length_in) / 144.0
+
+
 def format_cut_plan_report(
     linear_groups: Dict[str, Tuple[List[PackedBoard], List[LinearCut]]],
     sheet_groups: Dict[str, Tuple[List[PackedSheet], List[SheetCut]]],
     kerf_in: float,
+    lock_grain: bool = False,
 ) -> str:
     """Format a human-readable cut-list and shopping-list report."""
-    lines: List[str] = [f'=== Cut List & Kerf Plan (Blade Kerf: {kerf_in:g}") ===', ""]
+    import lumber_catalog
+
+    grain_note = " | Grain: LOCKED" if lock_grain else ""
+    lines: List[str] = [
+        f'=== Cut List & Kerf Plan (Blade Kerf: {kerf_in:g}"{grain_note}) ===',
+        "",
+    ]
 
     if not linear_groups and not sheet_groups:
         lines.append("No lumber or sheet stock bodies found in the active design.")
         return "\n".join(lines)
 
+    total_boards = 0
+    total_lin_ft = 0.0
+    total_bf = 0.0
     for group_name, (boards, oversized) in linear_groups.items():
-        lines.append(f"[{group_name}] -> {len(boards)} stock board(s) needed")
+        total_boards += len(boards)
+        grp_lin_ft = sum(b.stock_length_in for b in boards) / 12.0
+        total_lin_ft += grp_lin_ft
+        lumber = lumber_catalog.LUMBER_BY_NOMINAL.get(group_name)
+        if lumber is not None:
+            total_bf += sum(
+                compute_board_feet(lumber.thickness_in, lumber.width_in, b.stock_length_in)
+                for b in boards
+            )
+        lines.append(f"[{group_name}] -> {len(boards)} stock board(s) needed ({grp_lin_ft:.1f} lin ft)")
         for idx, b in enumerate(boards, 1):
             cut_str = " + ".join(f'{c.length_in:g}"' for c in b.cuts)
             lines.append(
@@ -182,7 +207,9 @@ def format_cut_plan_report(
             lines.append(f'  WARNING: "{oc.label}" ({oc.length_in:g}") exceeds stock length!')
         lines.append("")
 
+    total_sheets = 0
     for group_name, (sheets, oversized) in sheet_groups.items():
+        total_sheets += len(sheets)
         lines.append(f"[{group_name}] -> {len(sheets)} sheet(s) needed")
         for idx, s in enumerate(sheets, 1):
             cut_str = ", ".join(f'{c.width_in:g}"x{c.length_in:g}"' for c in s.cuts)
@@ -196,4 +223,8 @@ def format_cut_plan_report(
             )
         lines.append("")
 
+    lines.append(
+        f"--- Shopping Summary: {total_boards} board(s) ({total_lin_ft:.1f} lin ft, "
+        f"{total_bf:.1f} bd ft) | {total_sheets} sheet(s) ---"
+    )
     return "\n".join(lines).rstrip()

@@ -2,6 +2,13 @@
 
 All notable changes to **TimberLine** are documented in this file.
 
+## [1.12.0] - 2026-12-13
+### Added
+- **Grain Lock & Shopping Summary (`Cut List & Kerf`):** Added **Lock Sheet Grain Direction** checkbox (`allow_rotation=False`) and a **Shopping Summary** with total boards, linear feet, board feet, and sheet count.
+- **Stopped (Blind) Dado:** Added `Stopped Dado (Blind)` with configurable **Stop Inset (Ends)** and **Fit Clearance**.
+- **Cabinetry Drilling Presets:** Added `Shelf Pin Holes` and `35mm Hinge Cup` (`22 mm` setback, `35 mm` bore, `12 mm` depth) in **Add Joinery**.
+- **Furniture Shaping & Edge Profiles:** Added `Leg Taper`, `Edge Chamfer`, and `Edge Roundover` in **Add Joinery**.
+
 ## [1.11.0] - 2026-12-13
 ### Added
 - **Face-Joint Offsets & Mortise Auto-Position:** Added **Offset Along Face** and **Offset Across Face** inputs for `Tenon`, `Mortise`, `Bowtie / Butterfly Key`, and `Dowel Holes`; picking a **Reference Board** for `Mortise` now auto-positions the pocket where the mating board meets the face.

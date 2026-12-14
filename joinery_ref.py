@@ -209,7 +209,7 @@ def apply_board_reference(
     if ref_depth_cm > 1e-4:
         depth_cm = 0.5 * ref_depth_cm if jt == "Half-Lap" else ref_depth_cm
         adsk.core.ValueCommandInput.cast(inputs.itemById("jointDepth")).value = depth_cm
-    if jt in ("Dado / Groove", "Half-Lap"):
+    if jt in ("Dado / Groove", "Stopped Dado (Blind)", "Half-Lap"):
         off_in = adsk.core.ValueCommandInput.cast(inputs.itemById("jointOffset"))
         off_in.value = offset_cm
         if jt == "Half-Lap" and offset_cm > 1e-4:

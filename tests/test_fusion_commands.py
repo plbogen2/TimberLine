@@ -858,6 +858,49 @@ class TestFusionCommands(unittest.TestCase):
         inputs.itemById("jointEdge").set_entities([v_edge])
         joinery_command._execute_joinery(inputs)
 
+        # New woodworking features: Stopped Dado, Shelf Pin Holes, 35mm Hinge Cup, Leg Taper (both axes), Chamfer, Roundover
+        for jt_new in (
+            "Stopped Dado (Blind)",
+            "Shelf Pin Holes",
+            "35mm Hinge Cup",
+            "Leg Taper",
+            "Edge Chamfer",
+            "Edge Roundover",
+        ):
+            inputs.itemById("jointType").select(jt_new)
+            chg.notify(types.SimpleNamespace(inputs=inputs, input=inputs.itemById("jointType")))
+            joinery_command._execute_joinery(inputs)
+
+        # Leg Taper on U-major edge + compute_edge_line_centers edge cases
+        u_edge = types.SimpleNamespace(
+            startVertex=types.SimpleNamespace(geometry=FakePoint3D(0.0, 0.0, 0.0)),
+            endVertex=types.SimpleNamespace(geometry=FakePoint3D(10.0, 0.0, 0.0)),
+        )
+        inputs.itemById("jointType").select("Leg Taper")
+        inputs.itemById("jointEdge").set_entities([u_edge])
+        joinery_command._execute_joinery(inputs)
+        self.assertEqual(joinery_tools.compute_edge_line_centers((0, 0, 20, 4), (0, 0), (0, 4), 0, 1.0, 1.0), [])
+        self.assertEqual(len(joinery_tools.compute_edge_line_centers((0, 0, 20, 4), (0, 0), (0, 4), 1, 1.0, 15.0)), 1)
+        self.assertEqual(len(joinery_tools.compute_edge_line_centers((0, 0, 20, 4), (0, 0), (20, 0), 1, 1.0, 15.0)), 1)
+        self.assertEqual(len(joinery_tools.compute_edge_line_centers((0, 0, 20, 4), (0, 0), (20, 0), 3, 1.0, 2.0)), 3)
+
+        # Grain lock & board-feet summary in kerf_planner
+        import kerf_planner
+
+        locked, _ = kerf_planner.pack_sheet_cuts(
+            [kerf_planner.SheetCut("Door", 60.0, 30.0)], 48.0, 96.0, allow_rotation=False
+        )
+        self.assertEqual(len(locked), 0)
+        self.assertAlmostEqual(kerf_planner.compute_board_feet(1.5, 3.5, 96.0), 3.5)
+        rep = kerf_planner.format_cut_plan_report(
+            {"2x4": ([kerf_planner.PackedBoard(96.0, [kerf_planner.LinearCut("S", 48.0)], 48.0, 0.0, 48.0)], [])},
+            {},
+            0.125,
+            lock_grain=True,
+        )
+        self.assertIn("bd ft", rep)
+        self.assertIn("LOCKED", rep)
+
 
 if __name__ == "__main__":
     unittest.main()

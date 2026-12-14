@@ -107,6 +107,10 @@ class KerfExecuteHandler(adsk.core.CommandEventHandler):
             export_chk = adsk.core.BoolValueCommandInput.cast(
                 inputs.itemById("exportTxt")
             ).value
+            lock_ctrl = adsk.core.BoolValueCommandInput.cast(
+                inputs.itemById("lockGrain")
+            )
+            lock_grain = lock_ctrl.value if lock_ctrl else False
 
             linear_raw, sheets_raw = _collect_design_cuts(design)
             linear_packed = {
@@ -121,12 +125,13 @@ class KerfExecuteHandler(adsk.core.CommandEventHandler):
                     sheet_obj.max_width_in,
                     sheet_obj.max_length_in,
                     kerf_in=kerf_in,
+                    allow_rotation=not lock_grain,
                 )
                 for name, (sheet_obj, cuts) in sorted(sheets_raw.items())
             }
 
             report = kerf_planner.format_cut_plan_report(
-                linear_packed, sheets_packed, kerf_in
+                linear_packed, sheets_packed, kerf_in, lock_grain=lock_grain
             )
 
             if export_chk:
@@ -172,6 +177,9 @@ class KerfCommandCreatedHandler(adsk.core.CommandCreatedEventHandler):
                 "End Trim Allowance",
                 "in",
                 adsk.core.ValueInput.createByString("0.5 in"),
+            )
+            inputs.addBoolValueInput(
+                "lockGrain", "Lock Sheet Grain Direction (No 90° Rotation)", True, "", False
             )
             inputs.addBoolValueInput(
                 "exportTxt", "Save Cut List to .txt File", True, "", False

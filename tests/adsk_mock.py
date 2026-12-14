@@ -330,6 +330,14 @@ def make_fake_component(name="Root"):
         ),
         add=lambda _i: None,
     )
+    chamfers = types.SimpleNamespace(
+        createInput2=lambda: types.SimpleNamespace(
+            chamferEdgeSets=types.SimpleNamespace(
+                addEqualDistanceChamferEdgeSet=lambda _e, _d, _t: None
+            )
+        ),
+        add=lambda _i: None,
+    )
     combines = types.SimpleNamespace(
         createInput=lambda _t, _tools: types.SimpleNamespace(
             operation=None, isKeepToolBodies=False
@@ -337,7 +345,10 @@ def make_fake_component(name="Root"):
         add=lambda _i: None,
     )
     comp.features = types.SimpleNamespace(
-        extrudeFeatures=extrudes, filletFeatures=fillets, combineFeatures=combines
+        extrudeFeatures=extrudes,
+        filletFeatures=fillets,
+        chamferFeatures=chamfers,
+        combineFeatures=combines,
     )
 
     plane_normals = [FakeVector3D(1.0, 0.0, 0.0)]

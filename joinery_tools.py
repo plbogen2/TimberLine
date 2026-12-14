@@ -13,12 +13,12 @@ def compute_edge_strip_rect(
     width: float,
     offset: float = 0.0,
     overcut: float = 0.01,
+    stop_inset: float = 0.0,
 ) -> Rect2D:
     """Compute a 2D cut rectangle parallel to a reference edge on a planar face.
 
-    Used for Rabbet (offset=0), Half-Lap (offset=0, width=lap_length), and
-    Dado/Groove (offset>0). ``overcut`` slightly extends the ends along the
-    edge direction so cuts cleanly break through adjacent faces.
+    Used for Rabbet (offset=0), Half-Lap (offset=0, width=lap_length),
+    Dado/Groove (offset>0), and Stopped Dado (stop_inset>0).
     """
     u_min, v_min, u_max, v_max = face_bounds
     du = abs(edge_p0[0] - edge_p1[0])
@@ -33,7 +33,9 @@ def compute_edge_strip_rect(
         else:
             u0 = u_max - offset - width
             u1 = u_max - offset + (overcut if offset == 0.0 else 0.0)
-        return (u0, v_min - overcut, u1, v_max + overcut)
+        v0 = v_min + stop_inset if stop_inset > 0.0 else v_min - overcut
+        v1 = v_max - stop_inset if stop_inset > 0.0 else v_max + overcut
+        return (u0, v0, u1, v1)
 
     # Edge runs along U; cut steps inward along V.
     v_edge = 0.5 * (edge_p0[1] + edge_p1[1])
@@ -43,7 +45,9 @@ def compute_edge_strip_rect(
     else:
         v0 = v_max - offset - width
         v1 = v_max - offset + (overcut if offset == 0.0 else 0.0)
-    return (u_min - overcut, v0, u_max + overcut, v1)
+    u0 = u_min + stop_inset if stop_inset > 0.0 else u_min - overcut
+    u1 = u_max - stop_inset if stop_inset > 0.0 else u_max + overcut
+    return (u0, v0, u1, v1)
 
 
 def compute_board_reference_params(
@@ -440,6 +444,42 @@ def compute_dowel_centers(
         start, end = v_min + offset_along, v_max + offset_along
     step = (end - start) / (count - 1)
     return [(u_center, start + i * step) for i in range(count)]
+
+
+def compute_edge_line_centers(
+    face_bounds: Rect2D,
+    edge_p0: Point2D,
+    edge_p1: Point2D,
+    count: int,
+    setback: float,
+    end_inset: float,
+) -> List[Point2D]:
+    """Compute ``count`` evenly spaced centers inset ``setback`` from ``edge``."""
+    if count <= 0:
+        return []
+    u_min, v_min, u_max, v_max = face_bounds
+    du = abs(edge_p0[0] - edge_p1[0])
+    dv = abs(edge_p0[1] - edge_p1[1])
+    if du < dv:
+        u_edge = 0.5 * (edge_p0[0] + edge_p1[0])
+        u_pos = u_min + setback if abs(u_edge - u_min) <= abs(u_edge - u_max) else u_max - setback
+        start, end = v_min + end_inset, v_max - end_inset
+        if end <= start:
+            start, end = v_min, v_max
+        if count == 1:
+            return [(u_pos, 0.5 * (start + end))]
+        step = (end - start) / (count - 1)
+        return [(u_pos, start + i * step) for i in range(count)]
+
+    v_edge = 0.5 * (edge_p0[1] + edge_p1[1])
+    v_pos = v_min + setback if abs(v_edge - v_min) <= abs(v_edge - v_max) else v_max - setback
+    start, end = u_min + end_inset, u_max - end_inset
+    if end <= start:
+        start, end = u_min, u_max
+    if count == 1:
+        return [(0.5 * (start + end), v_pos)]
+    step = (end - start) / (count - 1)
+    return [(start + i * step, v_pos) for i in range(count)]
 
 
 def compute_pocket_hole_line_and_centers(

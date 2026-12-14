@@ -23,6 +23,7 @@ JOINERY_CMD_DESC = (
 JOINT_TYPES = [
     "Rabbet",
     "Dado / Groove",
+    "Stopped Dado (Blind)",
     "Sliding Dovetail",
     "Half-Lap",
     "Housing / Dado (2-Board)",
@@ -41,12 +42,18 @@ JOINT_TYPES = [
     "Biscuit Slot",
     "Pocket Holes (15°)",
     "Dowel Holes",
+    "Shelf Pin Holes",
+    "35mm Hinge Cup",
+    "Leg Taper",
+    "Edge Chamfer",
+    "Edge Roundover",
 ]
 
 _EDGE_REQUIRED_JOINTS = set(joinery.EDGE_JOINTS.keys())
 _BOARD_REF_JOINTS = {
     "Rabbet",
     "Dado / Groove",
+    "Stopped Dado (Blind)",
     "Half-Lap",
     "Mortise",
     "Bridle (Open Mortise)",
@@ -87,6 +94,13 @@ _JOINT_UI_CONFIG: Dict[str, List[Tuple[str, str, str]]] = {
         ("jointOffset", "Offset from Edge", "6 in"),
         ("jointWidth", "Dado Width", "23/32 in"),
         ("jointDepth", "Depth", "0.375 in"),
+        ("jointClearance", "Fit Clearance", "0 in"),
+    ],
+    "Stopped Dado (Blind)": [
+        ("jointOffset", "Offset from Edge", "6 in"),
+        ("jointWidth", "Dado Width", "23/32 in"),
+        ("jointDepth", "Depth", "0.375 in"),
+        ("holeInset", "Stop Inset (Ends)", "0.75 in"),
         ("jointClearance", "Fit Clearance", "0 in"),
     ],
     "Sliding Dovetail": [
@@ -186,6 +200,27 @@ _JOINT_UI_CONFIG: Dict[str, List[Tuple[str, str, str]]] = {
         ("faceOffsetU", "Offset Along Face", "0 in"),
         ("faceOffsetV", "Offset Across Face", "0 in"),
     ],
+    "Shelf Pin Holes": [
+        ("holeCount", "Pin Hole Count", ""),
+        ("jointOffset", "Setback from Edge", "1.5 in"),
+        ("holeInset", "End Inset", "6 in"),
+        ("holeDia", "Pin Dia", "0.25 in"),
+        ("jointDepth", "Hole Depth", "0.375 in"),
+    ],
+    "35mm Hinge Cup": [
+        ("holeCount", "Hinge Count", ""),
+        ("jointOffset", "Cup Setback", "22 mm"),
+        ("holeInset", "End Inset", "3 in"),
+        ("holeDia", "Cup Dia", "35 mm"),
+        ("jointDepth", "Cup Depth", "12 mm"),
+    ],
+    "Leg Taper": [
+        ("jointOffset", "Start from Top", "6 in"),
+        ("jointWidth", "Taper Amount", "0.5 in"),
+        ("jointDepth", "Cut Through Depth", "4 in"),
+    ],
+    "Edge Chamfer": [("jointWidth", "Chamfer Size", "0.25 in")],
+    "Edge Roundover": [("jointWidth", "Roundover Radius", "0.25 in")],
 }
 
 
