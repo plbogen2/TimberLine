@@ -2,6 +2,12 @@
 
 All notable changes to **TimberLine** are documented in this file.
 
+## [1.11.0] - 2026-12-13
+### Added
+- **Face-Joint Offsets & Mortise Auto-Position:** Added **Offset Along Face** and **Offset Across Face** inputs for `Tenon`, `Mortise`, `Bowtie / Butterfly Key`, and `Dowel Holes`; picking a **Reference Board** for `Mortise` now auto-positions the pocket where the mating board meets the face.
+- **Fit Clearance:** Added a **Fit Clearance** input (`0 in` default) on female socket/slot joints (`Rabbet`, `Dado / Groove`, `Sliding Dovetail`, `Mortise`, `Box Joint`) to add glue/router/CNC clearance.
+- **Convert Corner Dado / Housing:** Added **Dado / Housing (A=Dado, B=Full)** and **Dado / Housing (B=Dado, A=Full)** to **Convert Corner**.
+
 ## [1.10.4] - 2026-12-13
 ### Refactored
 - **Final Zero-Debt Pass:** Replaced the last silent `except Exception: pass` in `attach_command.py`, flattened `LumberInputChangedHandler` into a `_LUMBER_CHANGE_HANDLERS` dispatch table and adopted `fusion_ui` factory helpers in `TimberLine.py`, and split `execute_sliding_dovetail` into `_resolve_dovetail_axis` and `_draw_dovetail_profiles`.

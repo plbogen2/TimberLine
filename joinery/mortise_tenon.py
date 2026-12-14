@@ -28,7 +28,11 @@ def execute_tenon(
         adsk.core.Point3D.create(u_max + 0.01, v_max + 0.01, 0.0),
     )
     iu0, iv0, iu1, iv1 = joinery_tools.compute_centered_rect(
-        bounds, thickness_cm, width_cm
+        bounds,
+        thickness_cm,
+        width_cm,
+        offset_along=base.get_opt_val(inputs, "faceOffsetU"),
+        offset_across=base.get_opt_val(inputs, "faceOffsetV"),
     )
     lines.addTwoPointRectangle(
         adsk.core.Point3D.create(iu0, iv0, 0.0),
@@ -51,9 +55,14 @@ def execute_mortise(
     sketch = comp.sketches.add(face)
     bounds = base.face_bounds_2d(sketch, face)
     sketch.deleteMe()
+    clr = max(0.0, base.get_opt_val(inputs, "jointClearance"))
     rect = joinery_tools.compute_centered_rect(
-        bounds, base.get_val(inputs, "jointWidth"), base.get_val(inputs, "tenonWidth")
+        bounds,
+        base.get_val(inputs, "jointWidth") + 2.0 * clr,
+        base.get_val(inputs, "tenonWidth") + 2.0 * clr,
+        offset_along=base.get_opt_val(inputs, "faceOffsetU"),
+        offset_across=base.get_opt_val(inputs, "faceOffsetV"),
     )
     base.cut_rect_on_face(
-        comp, face, rect, base.get_val(inputs, "jointDepth"), "Mortise"
+        comp, face, rect, base.get_val(inputs, "jointDepth") + clr, "Mortise"
     )

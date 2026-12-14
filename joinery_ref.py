@@ -113,6 +113,12 @@ def _apply_mortise_or_bridle_ref(inputs, jt: str, face, ref_body, ref_depth_cm: 
     basis = face_plane_basis(face)
     if basis is None:
         return
+    f_us, f_vs = [], []
+    for i in range(face.vertices.count):
+        u, v, _ = project_pt_on_basis(face.vertices.item(i).geometry, basis)
+        f_us.append(u)
+        f_vs.append(v)
+    fu0, fv0, fu1, fv1 = min(f_us), min(f_vs), max(f_us), max(f_vs)
     (ru0, rv0, ru1, rv1), _ = project_body_on_basis(ref_body, basis)
     u_span = max(0.0, ru1 - ru0)
     v_span = max(0.0, rv1 - rv0)
@@ -124,6 +130,15 @@ def _apply_mortise_or_bridle_ref(inputs, jt: str, face, ref_body, ref_depth_cm: 
             adsk.core.ValueCommandInput.cast(inputs.itemById("tenonWidth")).value = long_cm
         if ref_depth_cm > 1e-4:
             adsk.core.ValueCommandInput.cast(inputs.itemById("jointDepth")).value = ref_depth_cm
+        du = 0.5 * (ru0 + ru1) - 0.5 * (fu0 + fu1)
+        dv = 0.5 * (rv0 + rv1) - 0.5 * (fv0 + fv1)
+        off_along, off_across = (du, dv) if (fu1 - fu0) >= (fv1 - fv0) else (dv, du)
+        off_u_in = adsk.core.ValueCommandInput.cast(inputs.itemById("faceOffsetU"))
+        off_v_in = adsk.core.ValueCommandInput.cast(inputs.itemById("faceOffsetV"))
+        if off_u_in:
+            off_u_in.value = off_along
+        if off_v_in:
+            off_v_in.value = off_across
     elif long_cm > 0:
         adsk.core.ValueCommandInput.cast(inputs.itemById("jointDepth")).value = long_cm
 

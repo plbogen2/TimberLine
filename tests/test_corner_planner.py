@@ -79,6 +79,8 @@ class TestCornerPlanner(unittest.TestCase):
             "Mortise & Tenon (A=Tenon, B=Mortise)",
             "Rabbet (A=Rabbet, B=Full)",
             "Rabbet (B=Rabbet, A=Full)",
+            "Dado / Housing (A=Dado, B=Full)",
+            "Dado / Housing (B=Dado, A=Full)",
             "Box Joint",
         ):
             plan = corner_planner.compute_corner_cuts(self.box_a, self.box_b, jt)

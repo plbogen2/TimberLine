@@ -26,11 +26,19 @@ def execute_edge_joint(
         joint_type == "Half-Lap" and ref_sel and ref_sel.selectionCount > 0
     )
     offset = base.get_val(inputs, "jointOffset") if use_offset else 0.0
+    clr = max(0.0, base.get_opt_val(inputs, "jointClearance"))
+    width = base.get_val(inputs, "jointWidth")
+    depth = base.get_val(inputs, "jointDepth")
+    if joint_type == "Dado / Groove" and clr > 0.0:
+        offset = max(0.0, offset - clr)
+        width += 2.0 * clr
+    elif joint_type == "Rabbet" and clr > 0.0:
+        width += clr
     rect = joinery_tools.compute_edge_strip_rect(
         bounds,
         (p0.x, p0.y),
         (p1.x, p1.y),
-        base.get_val(inputs, "jointWidth"),
+        width,
         offset=offset,
     )
-    base.cut_rect_on_face(comp, face, rect, base.get_val(inputs, "jointDepth"), joint_type)
+    base.cut_rect_on_face(comp, face, rect, depth + clr, joint_type)

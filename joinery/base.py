@@ -154,6 +154,13 @@ def get_val(inputs: adsk.core.CommandInputs, input_id: str) -> float:
     return adsk.core.ValueCommandInput.cast(inputs.itemById(input_id)).value
 
 
+def get_opt_val(
+    inputs: adsk.core.CommandInputs, input_id: str, default: float = 0.0
+) -> float:
+    ctrl = adsk.core.ValueCommandInput.cast(inputs.itemById(input_id))
+    return ctrl.value if ctrl is not None else default
+
+
 def get_int(inputs: adsk.core.CommandInputs, input_id: str) -> int:
     return adsk.core.IntegerSpinnerCommandInput.cast(
         inputs.itemById(input_id)

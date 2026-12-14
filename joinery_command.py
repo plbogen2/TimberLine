@@ -72,23 +72,29 @@ _ALL_PARAM_INPUT_IDS = (
     "pilotDia",
     "holeInset",
     "dovetailAngle",
+    "faceOffsetU",
+    "faceOffsetV",
+    "jointClearance",
 )
 
 _JOINT_UI_CONFIG: Dict[str, List[Tuple[str, str, str]]] = {
     "Rabbet": [
         ("jointWidth", "Width", "0.5 in"),
         ("jointDepth", "Depth", "0.375 in"),
+        ("jointClearance", "Fit Clearance", "0 in"),
     ],
     "Dado / Groove": [
         ("jointOffset", "Offset from Edge", "6 in"),
         ("jointWidth", "Dado Width", "23/32 in"),
         ("jointDepth", "Depth", "0.375 in"),
+        ("jointClearance", "Fit Clearance", "0 in"),
     ],
     "Sliding Dovetail": [
         ("jointOffset", "Offset from Center", "0 in"),
         ("jointWidth", "Neck Width", "0.75 in"),
         ("jointDepth", "Depth / Height", "0.375 in"),
         ("dovetailAngle", "Dovetail Angle", "10 deg"),
+        ("jointClearance", "Fit Clearance", "0 in"),
     ],
     "Half-Lap": [
         ("jointWidth", "Lap Length", "3.5 in"),
@@ -109,11 +115,16 @@ _JOINT_UI_CONFIG: Dict[str, List[Tuple[str, str, str]]] = {
         ("tenonThick", "Tenon Thickness", "0.5 in"),
         ("tenonWidth", "Tenon Width", "2.5 in"),
         ("tenonLength", "Tenon Length", "1.5 in"),
+        ("faceOffsetU", "Offset Along Face", "0 in"),
+        ("faceOffsetV", "Offset Across Face", "0 in"),
     ],
     "Mortise": [
         ("jointWidth", "Mortise Width", "0.5 in"),
         ("tenonWidth", "Mortise Length", "2.5 in"),
         ("jointDepth", "Mortise Depth", "1.625 in"),
+        ("faceOffsetU", "Offset Along Face", "0 in"),
+        ("faceOffsetV", "Offset Across Face", "0 in"),
+        ("jointClearance", "Fit Clearance", "0 in"),
     ],
     "Bridle (Open Mortise)": [
         ("jointWidth", "Slot Width", "0.5 in"),
@@ -130,10 +141,12 @@ _JOINT_UI_CONFIG: Dict[str, List[Tuple[str, str, str]]] = {
     "Box Joint (Even Slots)": [
         ("jointWidth", "Finger Width", "0.5 in"),
         ("jointDepth", "Finger Depth", "0.75 in"),
+        ("jointClearance", "Fit Clearance", "0 in"),
     ],
     "Box Joint (Odd Slots)": [
         ("jointWidth", "Finger Width", "0.5 in"),
         ("jointDepth", "Finger Depth", "0.75 in"),
+        ("jointClearance", "Fit Clearance", "0 in"),
     ],
     "Dovetail (Tails)": [
         ("holeCount", "Tail Count", ""),
@@ -147,6 +160,8 @@ _JOINT_UI_CONFIG: Dict[str, List[Tuple[str, str, str]]] = {
         ("jointWidth", "Bowtie Width", "1.0 in"),
         ("tenonWidth", "Bowtie Length", "2.5 in"),
         ("jointDepth", "Pocket Depth", "0.375 in"),
+        ("faceOffsetU", "Offset Along Face", "0 in"),
+        ("faceOffsetV", "Offset Across Face", "0 in"),
     ],
     "Biscuit Slot": [
         ("holeCount", "Slot Count", ""),
@@ -168,6 +183,8 @@ _JOINT_UI_CONFIG: Dict[str, List[Tuple[str, str, str]]] = {
         ("holeDia", "Dowel Dia", "0.375 in"),
         ("jointDepth", "Hole Depth", "0.75 in"),
         ("holeInset", "End Inset", ""),
+        ("faceOffsetU", "Offset Along Face", "0 in"),
+        ("faceOffsetV", "Offset Across Face", "0 in"),
     ],
 }
 
@@ -464,6 +481,15 @@ class JoineryCommandCreatedHandler(adsk.core.CommandCreatedEventHandler):
             ).isVisible = False
             inputs.addValueInput(
                 "holeInset", "Edge Inset", "in", adsk.core.ValueInput.createByString("0.75 in")
+            ).isVisible = False
+            inputs.addValueInput(
+                "faceOffsetU", "Offset Along Face", "in", adsk.core.ValueInput.createByString("0 in")
+            ).isVisible = False
+            inputs.addValueInput(
+                "faceOffsetV", "Offset Across Face", "in", adsk.core.ValueInput.createByString("0 in")
+            ).isVisible = False
+            inputs.addValueInput(
+                "jointClearance", "Fit Clearance", "in", adsk.core.ValueInput.createByString("0 in")
             ).isVisible = False
 
             fusion_ui.wire_handlers(

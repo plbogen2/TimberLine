@@ -12,6 +12,8 @@ CORNER_CONVERT_TYPES = (
     "Mortise & Tenon (A=Tenon, B=Mortise)",
     "Rabbet (A=Rabbet, B=Full)",
     "Rabbet (B=Rabbet, A=Full)",
+    "Dado / Housing (A=Dado, B=Full)",
+    "Dado / Housing (B=Dado, A=Full)",
     "Box Joint",
     "Butt (Trim A to B)",
     "Butt (Trim B to A)",
@@ -178,7 +180,10 @@ def _plan_mortise_tenon(ctx: dict) -> CornerCutPlan:
 
 def _plan_rabbet(ctx: dict) -> CornerCutPlan:
     ov = ctx["overlap"]
-    a_is_rabbet = ctx["joint_type"] == "Rabbet (A=Rabbet, B=Full)"
+    a_is_rabbet = ctx["joint_type"] in (
+        "Rabbet (A=Rabbet, B=Full)",
+        "Dado / Housing (A=Dado, B=Full)",
+    )
     full_box = ctx["box_b"] if a_is_rabbet else ctx["box_a"]
     rab_ax = max(
         range(3),
@@ -259,6 +264,8 @@ _CORNER_PLANNERS = {
     "Mortise & Tenon (A=Tenon, B=Mortise)": _plan_mortise_tenon,
     "Rabbet (A=Rabbet, B=Full)": _plan_rabbet,
     "Rabbet (B=Rabbet, A=Full)": _plan_rabbet,
+    "Dado / Housing (A=Dado, B=Full)": _plan_rabbet,
+    "Dado / Housing (B=Dado, A=Full)": _plan_rabbet,
     "Box Joint": _plan_box_joint,
 }
 

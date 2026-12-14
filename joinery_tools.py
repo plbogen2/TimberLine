@@ -111,18 +111,21 @@ def compute_centered_rect(
     face_bounds: Rect2D,
     short_dim: float,
     long_dim: float,
+    offset_along: float = 0.0,
+    offset_across: float = 0.0,
 ) -> Rect2D:
-    """Compute a centered 2D rectangle aligned with the face's longer axis."""
+    """Compute a 2D rectangle aligned with the face's longer axis, with optional offsets."""
     u_min, v_min, u_max, v_max = face_bounds
-    u_center = 0.5 * (u_min + u_max)
-    v_center = 0.5 * (v_min + v_max)
     face_u = u_max - u_min
     face_v = v_max - v_min
-
     if face_u >= face_v:
+        u_center = 0.5 * (u_min + u_max) + offset_along
+        v_center = 0.5 * (v_min + v_max) + offset_across
         half_u = 0.5 * long_dim
         half_v = 0.5 * short_dim
     else:
+        u_center = 0.5 * (u_min + u_max) + offset_across
+        v_center = 0.5 * (v_min + v_max) + offset_along
         half_u = 0.5 * short_dim
         half_v = 0.5 * long_dim
 
@@ -325,16 +328,18 @@ def compute_bowtie_polygon(
     width: float,
     length: float,
     waist_ratio: float = 0.55,
+    offset_along: float = 0.0,
+    offset_across: float = 0.0,
 ) -> List[Point2D]:
-    """Compute a centered 6-point hourglass bowtie/butterfly key polygon."""
+    """Compute a 6-point hourglass bowtie/butterfly key polygon with optional offsets."""
     u_min, v_min, u_max, v_max = face_bounds
-    uc = 0.5 * (u_min + u_max)
-    vc = 0.5 * (v_min + v_max)
     half_l = 0.5 * length
     half_w = 0.5 * width
     half_waist = half_w * waist_ratio
 
     if (u_max - u_min) >= (v_max - v_min):
+        uc = 0.5 * (u_min + u_max) + offset_along
+        vc = 0.5 * (v_min + v_max) + offset_across
         return [
             (uc - half_l, vc - half_w),
             (uc, vc - half_waist),
@@ -343,6 +348,8 @@ def compute_bowtie_polygon(
             (uc, vc + half_waist),
             (uc - half_l, vc + half_w),
         ]
+    uc = 0.5 * (u_min + u_max) + offset_across
+    vc = 0.5 * (v_min + v_max) + offset_along
     return [
         (uc - half_w, vc - half_l),
         (uc - half_waist, vc),
@@ -401,31 +408,36 @@ def compute_dowel_centers(
     face_bounds: Rect2D,
     count: int,
     edge_inset: float,
+    offset_along: float = 0.0,
+    offset_across: float = 0.0,
 ) -> List[Point2D]:
     """Compute evenly spaced dowel hole centers along the face's longer axis."""
     if count <= 0:
         return []
     u_min, v_min, u_max, v_max = face_bounds
-    u_center = 0.5 * (u_min + u_max)
-    v_center = 0.5 * (v_min + v_max)
     face_u = u_max - u_min
     face_v = v_max - v_min
 
-    if count == 1:
-        return [(u_center, v_center)]
-
     if face_u >= face_v:
-        start = u_min + edge_inset
-        end = u_max - edge_inset
+        u_center = 0.5 * (u_min + u_max) + offset_along
+        v_center = 0.5 * (v_min + v_max) + offset_across
+        if count == 1:
+            return [(u_center, v_center)]
+        start = u_min + edge_inset + offset_along
+        end = u_max - edge_inset + offset_along
         if end <= start:
-            start, end = u_min, u_max
+            start, end = u_min + offset_along, u_max + offset_along
         step = (end - start) / (count - 1)
         return [(start + i * step, v_center) for i in range(count)]
 
-    start = v_min + edge_inset
-    end = v_max - edge_inset
+    u_center = 0.5 * (u_min + u_max) + offset_across
+    v_center = 0.5 * (v_min + v_max) + offset_along
+    if count == 1:
+        return [(u_center, v_center)]
+    start = v_min + edge_inset + offset_along
+    end = v_max - edge_inset + offset_along
     if end <= start:
-        start, end = v_min, v_max
+        start, end = v_min + offset_along, v_max + offset_along
     step = (end - start) / (count - 1)
     return [(u_center, start + i * step) for i in range(count)]
 

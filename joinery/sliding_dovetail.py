@@ -89,8 +89,12 @@ def execute_sliding_dovetail(
     direction = _read_dropdown(inputs, "dovetailDir", "Along Face (Long)")
     polarity = _read_dropdown(inputs, "dovetailPolarity", "Slot (Negative / Cut)")
 
+    is_positive = polarity.startswith("Dovetail (Positive")
+    clr = 0.0 if is_positive else max(0.0, base.get_opt_val(inputs, "jointClearance"))
+    eff_neck = neck_w + 2.0 * clr
+    eff_depth = depth + clr
     ang_ctrl = adsk.core.ValueCommandInput.cast(inputs.itemById("dovetailAngle"))
-    flare = depth * math.tan(ang_ctrl.value) if ang_ctrl and ang_ctrl.value > 0 else depth / 7.0
+    flare = eff_depth * math.tan(ang_ctrl.value) if ang_ctrl and ang_ctrl.value > 0 else eff_depth / 7.0
 
     ref_sk = comp.sketches.add(face)
     bounds = base.face_bounds_2d(ref_sk, face)
@@ -106,12 +110,11 @@ def execute_sliding_dovetail(
     cut_plane = comp.constructionPlanes.add(p_in)
 
     d_sk = comp.sketches.add(cut_plane)
-    is_positive = polarity.startswith("Dovetail (Positive")
     d_sk.name = "Sliding Dovetail (Male)" if is_positive else "Sliding Dovetail Slot"
-    half_n = 0.5 * neck_w
+    half_n = 0.5 * eff_neck
     _draw_dovetail_profiles(
         d_sk.sketchCurves.sketchLines, d_sk, ref_sk, is_positive,
-        s_min, s_max, c, half_n, half_n + flare, depth, axis_is_u, mid_u, mid_v,
+        s_min, s_max, c, half_n, half_n + flare, eff_depth, axis_is_u, mid_u, mid_v,
     )
     if d_sk.profiles.count == 0:
         return

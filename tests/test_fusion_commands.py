@@ -832,6 +832,32 @@ class TestFusionCommands(unittest.TestCase):
         bad_c = types.SimpleNamespace(inputs=None, input=None)
         c_cmd.inputChanged.handlers[0].notify(bad_c)
 
+        # Face-joint offsets (U-major & V-major) + Fit Clearance + Mortise refBoard positioning
+        r_u = joinery_tools.compute_centered_rect((0, 0, 20, 4), 1.0, 4.0, offset_along=2.0, offset_across=0.5)
+        self.assertAlmostEqual(0.5 * (r_u[0] + r_u[2]), 12.0)
+        r_v = joinery_tools.compute_centered_rect((0, 0, 4, 20), 1.0, 4.0, offset_along=2.0, offset_across=0.5)
+        self.assertAlmostEqual(0.5 * (r_v[1] + r_v[3]), 12.0)
+        self.assertEqual(len(joinery_tools.compute_bowtie_polygon((0, 0, 20, 4), 1.0, 2.0, offset_along=1.0)), 6)
+        self.assertEqual(len(joinery_tools.compute_bowtie_polygon((0, 0, 4, 20), 1.0, 2.0, offset_along=1.0)), 6)
+        self.assertEqual(joinery_tools.compute_dowel_centers((0, 0, 20, 4), 1, 1.0, offset_along=1.0), [(11.0, 2.0)])
+        self.assertEqual(joinery_tools.compute_dowel_centers((0, 0, 4, 20), 1, 1.0, offset_along=1.0), [(2.0, 11.0)])
+
+        inputs.itemById("jointClearance").value = 0.05
+        for jt_clr in ("Dado / Groove", "Rabbet", "Box Joint (Even Slots)", "Mortise"):
+            inputs.itemById("jointType").select(jt_clr)
+            chg.notify(types.SimpleNamespace(inputs=inputs, input=inputs.itemById("jointType")))
+            inputs.itemById("jointClearance").value = 0.05
+            inputs.itemById("jointEdge").set_entities([edge])
+            joinery_command._execute_joinery(inputs)
+
+        # Box Joint clearance on V-major face
+        inputs.itemById("jointType").select("Box Joint (Odd Slots)")
+        inputs.itemById("jointClearance").value = 0.05
+        v_face, v_edge = _make_fake_face_and_edge(self.design.rootComponent)
+        inputs.itemById("jointFace").set_entities([v_face])
+        inputs.itemById("jointEdge").set_entities([v_edge])
+        joinery_command._execute_joinery(inputs)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -16,7 +16,11 @@ def execute_dowel_holes(
     sketch = comp.sketches.add(face)
     bounds = base.face_bounds_2d(sketch, face)
     centers_2d = joinery_tools.compute_dowel_centers(
-        bounds, base.get_int(inputs, "holeCount"), base.get_val(inputs, "holeInset")
+        bounds,
+        base.get_int(inputs, "holeCount"),
+        base.get_val(inputs, "holeInset"),
+        offset_along=base.get_opt_val(inputs, "faceOffsetU"),
+        offset_across=base.get_opt_val(inputs, "faceOffsetV"),
     )
     centers_3d = [
         sketch.sketchToModelSpace(adsk.core.Point3D.create(cx, cy, 0.0))

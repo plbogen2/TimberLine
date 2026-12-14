@@ -21,6 +21,8 @@ def execute_bowtie(
         bounds,
         width=base.get_val(inputs, "jointWidth"),
         length=base.get_val(inputs, "tenonWidth"),
+        offset_along=base.get_opt_val(inputs, "faceOffsetU"),
+        offset_across=base.get_opt_val(inputs, "faceOffsetV"),
     )
     pts = [adsk.core.Point3D.create(x, y, 0.0) for x, y in poly]
     lines = sketch.sketchCurves.sketchLines
